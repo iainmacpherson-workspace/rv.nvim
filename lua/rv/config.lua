@@ -14,6 +14,8 @@ local defaults = {
 
 M.options = vim.deepcopy(defaults)
 
+--- Sets the options. The others get their defaults.
+---@param options? table
 function M.set(options)
   M.options = vim.tbl_deep_extend('force', vim.deepcopy(defaults), options or {})
 end

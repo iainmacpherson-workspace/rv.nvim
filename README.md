@@ -13,8 +13,8 @@ You need Neovim 0.11 or later.
 
    ```lua
    {
-     dir = "path/to/rv-plugin.nvim",
-     lazy = false, -- the plugin must run when Claude stops
+     "iainmacpherson-workspace/rv.nvim",
+     lazy = false, -- the plugin must run when the agent stops
      opts = {},
    }
    ```
@@ -24,7 +24,7 @@ You need Neovim 0.11 or later.
 
 ## Use
 
-Start Neovim and Claude Code in the folder of your project. When Claude stops, Neovim tells you, and your buffers show the review. `:help rv` describes the rest.
+Start Neovim and Claude Code in the folder of your project. When the agent stops, Neovim tells you, and your buffers show the review. `:help rv` describes the rest.
 
 ## Tests
 

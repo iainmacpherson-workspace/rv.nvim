@@ -1,4 +1,3 @@
--- Shows the review in the buffers of the files.
 local config = require('rv.config')
 local oldtext = require('rv.oldtext')
 local review = require('rv.review')
@@ -11,6 +10,7 @@ local ns_hint = vim.api.nvim_create_namespace('rv.hint')
 
 M.visible = true
 
+--- Sets an extmark of the review.
 local function mark(buf, line, opts)
   opts.priority = opts.priority or 90 -- below syntax, so that text keeps its color
   opts.strict = false
@@ -20,10 +20,12 @@ local function mark(buf, line, opts)
   vim.api.nvim_buf_set_extmark(buf, ns, line, col, opts)
 end
 
+--- Shows a sign next to a line.
 local function sign(buf, line, text, group, priority)
   mark(buf, line, { sign_text = text, sign_hl_group = group, priority = priority or 20 })
 end
 
+--- Shows a change: the old lines, the new lines and the signs.
 local function draw_change(buf, change, old_captures, new_captures, line_count)
   local added = change.stop - change.start
   local lines = vim.api.nvim_buf_get_lines(buf, change.start, change.stop, false)
@@ -36,7 +38,8 @@ local function draw_change(buf, change, old_captures, new_captures, line_count)
   for i, text in ipairs(lines) do
     local line = change.start + i - 1
     mark(buf, line, { end_row = line + 1, hl_group = new_parts[i] and 'RvAddLine' or 'RvAdd', hl_eol = true })
-    -- Neovim itself draws the syntax of new lines. Only comments need a lighter color.
+    -- Neovim itself draws the syntax of new lines. Only comments need a lighter
+    -- color.
     for _, r in ipairs(new_captures and new_captures[i] or {}) do
       if r[3] == 'RvCodeComment' then
         mark(buf, line, { col = r[1], end_col = math.min(r[2], #text), hl_group = r[3], priority = 129 })
@@ -45,7 +48,7 @@ local function draw_change(buf, change, old_captures, new_captures, line_count)
     for _, r in ipairs(new_parts[i] or {}) do
       -- Spaces get the softer color: a block that moves to the right has many.
       local group = text:sub(r[1] + 1, r[2]):match('%S') and 'RvAddText' or 'RvAdd'
-      mark(buf, line, { col = r[1], end_col = r[2], hl_group = group, priority = 130 }) -- above syntax, for its text color
+      mark(buf, line, { col = r[1], end_col = r[2], hl_group = group, priority = 130 }) -- above syntax, so that it sets the text color
     end
   end
 
@@ -65,6 +68,7 @@ local function draw_change(buf, change, old_captures, new_captures, line_count)
   end
 end
 
+--- Shows a comment below its lines.
 local function draw_comment(buf, comment, line_count)
   local last = math.max(0, math.min(math.max(comment.stop, 1), line_count) - 1)
   local lines = {}
@@ -81,8 +85,8 @@ local function draw_comment(buf, comment, line_count)
   end
 end
 
---- Neovim does not show virtual lines above the first line of a file, unless
---- the window is told to.
+--- Makes old lines above the first line of a file visible. Neovim hides virtual
+--- lines there.
 local function show_top(buf)
   local file = review.files[util.buf_path(buf) or '']
   local first = file and file.changes[1]
@@ -100,13 +104,14 @@ local function show_top(buf)
 end
 
 --- Shows the review of one buffer.
+---@param buf integer
 function M.draw(buf)
   if not vim.api.nvim_buf_is_loaded(buf) then
     return
   end
   local path = util.buf_path(buf)
   local file = path and review.files[path]
-  -- While Claude works, the places are not correct any more.
+  -- While the agent works, the places are not correct any more.
   local shown = file and not review.working and M.visible
   if shown and vim.bo[buf].modified then
     return -- the places belong to the saved file, but the old marks move with the text
@@ -126,6 +131,7 @@ function M.draw(buf)
   show_top(buf)
 end
 
+--- Shows the review in all buffers.
 function M.draw_all()
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     M.draw(buf)
@@ -174,6 +180,7 @@ function M.hint(win)
   })
 end
 
+--- Hides or shows the review in the code.
 function M.toggle()
   M.visible = not M.visible
   M.draw_all()

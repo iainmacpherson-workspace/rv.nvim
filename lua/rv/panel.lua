@@ -15,17 +15,19 @@ local ns = vim.api.nvim_create_namespace('rv.panel')
 local buf ---@type integer?
 local items = {} -- line: { file?, change?, comment? }
 
+--- Returns the window of the list, or nil.
 local function panel_win()
   local win = buf and vim.fn.bufwinid(buf) or -1
   return win ~= -1 and win or nil
 end
 
 --- Reports whether the user is in the list.
+---@return boolean
 function M.is_current()
   return buf == vim.api.nvim_get_current_buf()
 end
 
---- The first line with text says what a change is about.
+--- Returns the first line with text, to say what a change is about.
 local function summary(change, lines)
   for _, line in ipairs(vim.list_extend(vim.list_slice(lines, change.start + 1, change.stop), change.old)) do
     if line:match('%S') then
@@ -41,17 +43,19 @@ local HELP = {
   { 'revert', 'revert (on a file: all)' },
   { 'comment', 'comment' },
   { 'delete_comment', 'delete a comment' },
-  { 'submit', 'submit to Claude' },
+  { 'submit', 'submit to the agent' },
   { 'panel', 'close' },
 }
 
 --- Builds the text: lines of { text, group } chunks, and what each line is.
 local function build(width)
   local lines, meaning = {}, {}
+  --- Adds a line and what it is.
   local function add(chunks, item)
     lines[#lines + 1] = chunks
     meaning[#lines] = item
   end
+  --- Adds a text that can need more than one line.
   local function message(text, group)
     for _, line in ipairs(util.wrap(text, width - 2)) do
       add({ { ' ' .. line, group or 'RvHint' } })
@@ -59,12 +63,12 @@ local function build(width)
   end
 
   if not server.running() then
-    message('rv is not running.', 'DiagnosticWarn')
+    message('rv does not run.', 'DiagnosticWarn')
     message(server.problem)
     return lines, meaning
   end
   if review.working then
-    message('Claude is working.', 'Title')
+    message('The agent works.', 'Title')
     message('The review opens when it stops.')
     return lines, meaning
   end
@@ -72,7 +76,7 @@ local function build(width)
   local files = review.sorted_files()
   if #files == 0 and #review.not_reviewable == 0 then
     message('Nothing to review.', 'Title')
-    message('Changes appear here when Claude stops.')
+    message('Changes appear here when the agent stops.')
     return lines, meaning
   end
   for i, file in ipairs(files) do
@@ -136,6 +140,7 @@ local function build(width)
   return lines, meaning
 end
 
+--- Returns the text above the list.
 local function title()
   local text = '%#Title# Review'
   if not review.working and #review.changes() > 0 then
@@ -147,12 +152,12 @@ end
 local preview
 local origin ---@type { win: integer, buf: integer, view: table }? where the user opened the list
 
---- The entry under the cursor. The panel is the current window.
+--- Returns the entry under the cursor. The list must be the current window.
 local function item_here()
   return items[vim.api.nvim_win_get_cursor(0)[1]]
 end
 
---- The nearest entry from a row on, in one direction.
+--- Returns the nearest row with an entry, from a row on in one direction.
 local function find_row(row, step)
   while row >= 1 and row <= vim.api.nvim_buf_line_count(buf) do
     if items[row] then
@@ -201,8 +206,8 @@ function M.draw(key)
   end
   local moved = not target
   if moved then
-    -- The nearest entry below, or else the last one. Not a file: one more key
-    -- would decide about all its changes.
+    -- The nearest entry below, or else the last one. It must not be a file,
+    -- because one more key would decide about all its changes.
     for i = 1, #lines do
       if items[i] and not items[i].file and (not target or target < row) then
         target = i
@@ -210,7 +215,7 @@ function M.draw(key)
     end
   end
   vim.api.nvim_win_set_cursor(win, { target or 1, 0 })
-  -- The code follows, also if another entry is now on the same line.
+  -- The code follows, even if another entry is now on the same line.
   if moved and win == vim.api.nvim_get_current_win() then
     preview()
   end
@@ -228,7 +233,8 @@ local function skip()
   end
 end
 
---- Shows the entry under the cursor in the code window.
+--- Shows the entry under the cursor in the code window, and returns that
+--- window.
 function preview()
   local item = item_here()
   local place = item and (item.change or item.comment or item.file.changes[1])
@@ -239,6 +245,7 @@ function preview()
   end
 end
 
+--- Returns the change under the cursor, or all changes of the file there.
 local function changes_here()
   local item = item_here()
   if item and item.change then
@@ -249,17 +256,26 @@ local function changes_here()
   return {}
 end
 
+--- Returns all changes of the file that the entry under the cursor belongs to.
 local function file_changes()
   local item = item_here()
   local place = item and (item.change or item.comment or item.file)
   return place and review.files[place.path].changes or {}
 end
 
+--- Accepts the change under the cursor, or all changes of the file there.
 function M.accept() actions.accept_changes(changes_here(), true) end
+
+--- Reverts the change under the cursor, or all changes of the file there.
 function M.revert() actions.revert_changes(changes_here(), true) end
+
+--- Accepts all changes in the file of the entry.
 function M.accept_file() actions.accept_changes(file_changes(), true) end
+
+--- Reverts all changes in the file of the entry.
 function M.revert_file() actions.revert_changes(file_changes(), true) end
 
+--- Goes to the entry in the code.
 function M.goto_code()
   local win = preview()
   if win then
@@ -268,12 +284,14 @@ function M.goto_code()
   end
 end
 
+--- Opens the window to write a comment on the entry.
 function M.comment()
   local item = item_here()
   local place = item and (item.comment or item.change)
   local win = place and preview()
   if win and item.change and place.start == place.stop then
-    -- Deleted lines: the comment belongs to the line below them, or to the last.
+    -- Deleted lines: the comment belongs to the line below them, or to the
+    -- last.
     local first = math.min(place.start, vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win)) - 1)
     place = { path = place.path, start = first, stop = first + 1 }
   end
@@ -282,6 +300,7 @@ function M.comment()
   end
 end
 
+--- Deletes the comment under the cursor.
 function M.delete_comment()
   local item = item_here()
   if item and item.comment then
@@ -289,6 +308,7 @@ function M.delete_comment()
   end
 end
 
+--- Opens the list, or goes to it.
 function M.open()
   local win = panel_win()
   if win then
@@ -321,14 +341,15 @@ function M.open()
   }) do
     vim.api.nvim_set_option_value(option, value, { win = win, scope = 'local' })
   end
-  -- Last, so that the user can change all of the above. This sets the keys.
+  -- This sets the keys. It comes last, so that the user can change all of the
+  -- above.
   vim.bo[buf].filetype = 'rvpanel'
   M.draw(change and change.id)
   preview()
 end
 
---- Closes the list. From inside the list, the user comes back to the place where
---- they opened it.
+--- Closes the list. From inside the list, the user comes back to the place
+--- where they opened it.
 function M.close()
   local win = panel_win()
   if not win or #vim.api.nvim_tabpage_list_wins(0) == 1 then
@@ -344,6 +365,7 @@ function M.close()
   end
 end
 
+--- Opens or closes the list.
 function M.toggle()
   if panel_win() then
     M.close()

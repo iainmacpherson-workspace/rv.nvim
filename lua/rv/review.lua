@@ -1,25 +1,24 @@
 -- The review as rv last sent it. rv always sends the complete state, so this
--- module only keeps it and tells the others when it changes.
+-- module only keeps it, and calls on_update when it changes.
 local util = require('rv.util')
 
 local M = {}
 
----@class rv.Change
----@field id integer
+---@class rv.Place
 ---@field path string
 ---@field start integer first line in the file, counted from 0
----@field stop integer the line after the change
+---@field stop integer the line after the last one
+
+---@class rv.Change: rv.Place
+---@field id integer
 ---@field old string[]
 
----@class rv.Comment
----@field path string
----@field start integer
----@field stop integer
+---@class rv.Comment: rv.Place
 ---@field text string
 
 ---@class rv.File
 ---@field path string
----@field created boolean Claude created the file
+---@field created boolean the agent created the file
 ---@field changes rv.Change[]
 ---@field comments rv.Comment[]
 
@@ -29,12 +28,12 @@ M.files = {}
 ---@type { path: string, reason: string }[]
 M.not_reviewable = {}
 
---- Runs after a change of the review.
+--- Runs after a change of the review. The user of this module replaces it.
 function M.on_update() end
 
 local scheduled = false
 
---- Several messages that arrive together give one update.
+--- Calls on_update soon. Several messages that arrive together give one update.
 function M.updated()
   if scheduled then
     return
@@ -46,11 +45,13 @@ function M.updated()
   end)
 end
 
+--- Forgets the review.
 function M.reset()
   M.working, M.files, M.not_reviewable = nil, {}, {}
   M.updated()
 end
 
+--- Splits a text into lines.
 local function split(text)
   if text == '' then
     return {}
@@ -58,7 +59,8 @@ local function split(text)
   return vim.split((text:gsub('\n$', '')), '\n', { plain = true })
 end
 
---- Handles the message rv/status.
+--- Stores the message rv/status.
+---@param params table
 function M.set_status(params)
   M.working = params.working
   M.not_reviewable = vim.tbl_map(function(file)
@@ -67,7 +69,8 @@ function M.set_status(params)
   M.updated()
 end
 
---- Handles the message rv/changes.
+--- Stores the message rv/changes, which has the review of one file.
+---@param params table
 function M.set_changes(params)
   local path = util.real(vim.uri_to_fname(params.uri))
   local file = { path = path, created = params.created, changes = {}, comments = {} }
@@ -87,7 +90,8 @@ function M.set_changes(params)
   M.updated()
 end
 
---- The files in the review, in alphabetical order.
+--- Returns the files in the review, in alphabetical order.
+---@return rv.File[]
 function M.sorted_files()
   local files = vim.tbl_values(M.files)
   table.sort(files, function(a, b)
@@ -96,7 +100,7 @@ function M.sorted_files()
   return files
 end
 
---- All open changes, in the order of the review.
+--- Returns all open changes, in the order of the files and lines.
 ---@return rv.Change[]
 function M.changes()
   local all = {}
@@ -106,7 +110,8 @@ function M.changes()
   return all
 end
 
---- For example "3 changes in 2 files".
+--- Returns the size of the review, for example "3 changes in 2 files".
+---@return string
 function M.summary()
   local files = {}
   for _, c in ipairs(M.changes()) do
@@ -115,8 +120,11 @@ function M.summary()
   return util.count(#M.changes(), 'change') .. ' in ' .. util.count(vim.tbl_count(files), 'file')
 end
 
---- The change at a line (counted from 0). Deleted lines have no line of their
---- own: they belong to the line below them, or to the last line of the file.
+--- Returns the change at a line. Deleted lines have no line of their own: they
+--- belong to the line below them, or to the last line of the file.
+---@param path string
+---@param line integer counted from 0
+---@param line_count integer
 ---@return rv.Change?
 function M.change_at(path, line, line_count)
   local file = M.files[path]
@@ -135,7 +143,9 @@ function M.change_at(path, line, line_count)
   end
 end
 
---- The comment at a line (counted from 0).
+--- Returns the comment at a line.
+---@param path string
+---@param line integer counted from 0
 ---@return rv.Comment?
 function M.comment_at(path, line)
   for _, c in ipairs(M.files[path] and M.files[path].comments or {}) do

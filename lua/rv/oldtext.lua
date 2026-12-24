@@ -4,14 +4,17 @@ local M = {}
 
 local WORD = '[%w_\128-\255]'
 
+--- Compares two lists of texts. Returns the places that are different.
 local function diff(a, b)
+  --- Returns the list as one text with a line for each entry.
   local function text(list)
     return #list > 0 and table.concat(list, '\n') .. '\n' or ''
   end
   return vim.diff(text(a), text(b), { result_type = 'indices' })
 end
 
---- Splits a line into words and other characters. Also returns where each begins.
+--- Splits a line into words and other characters. Also returns where each
+--- starts.
 local function tokens(line)
   local out, starts, pos = {}, { 0 }, 0
   while pos < #line do
@@ -22,19 +25,20 @@ local function tokens(line)
   return out, starts
 end
 
---- How many bytes of a text are in words. All lines of code have the same
---- brackets and spaces, so only words say if two lines are similar.
+--- Returns how many bytes of a text are in words. All lines of code have the
+--- same brackets and spaces, so only words show if two lines are similar.
 local function word_bytes(text)
   return #text:gsub('[^%w_\128-\255]', '')
 end
 
---- Compares two lines. Returns the parts that are different, as lists of
---- { from, to }, and how much is the same. If less than half of the words are the
+--- Compares two lines. Returns the parts that are different, as lists of {
+--- from, to }, and how much is the same. If less than half of the words are the
 --- same, it returns nil.
 local function compare_lines(old, new)
   local a, a_starts = tokens(old)
   local b, b_starts = tokens(new)
   local changed = 0
+  --- Adds the part of a line with the tokens from first on.
   local function add(parts, line, starts, first, count)
     if count > 0 then
       local from, to = starts[first], starts[first + count]
@@ -56,9 +60,13 @@ local function compare_lines(old, new)
   return alike >= 0.5 and { alike = alike, old = old_parts, new = new_parts } or nil
 end
 
---- Compares the lines of a change. Returns the parts that are different, for each
---- old line and for each new line. A line without an entry has no counterpart:
---- all of it is old or new.
+--- Compares the lines of a change. Returns the parts that are different, for
+--- each old line and for each new line. A line without an entry has no
+--- counterpart: all of it is old or new.
+---@param old string[]
+---@param new string[]
+---@return table<integer, integer[][]> old_parts
+---@return table<integer, integer[][]> new_parts
 function M.compare(old, new)
   if #old * #new > 10000 then
     return {}, {} -- too slow
@@ -91,8 +99,12 @@ function M.compare(old, new)
   return old_parts, new_parts
 end
 
---- Syntax highlights of the old and the new lines: captures[change id][line] is a
---- list of { from, to, group }.
+--- Returns the syntax highlights of the old and the new lines: captures[change
+--- id][line] is a list of { from, to, group }.
+---@param buf integer
+---@param changes rv.Change[]
+---@return table old
+---@return table new
 function M.captures(buf, changes)
   local old_found, new_found = {}, {}
   local lang = vim.treesitter.language.get_lang(vim.bo[buf].filetype)
@@ -101,6 +113,7 @@ function M.captures(buf, changes)
     return old_found, new_found
   end
 
+  --- Returns the highlights from the line first to the line before last.
   local function captures(root, source, first, last)
     local by_line = {}
     for id, node in query:iter_captures(root, source, first, last) do
@@ -118,7 +131,7 @@ function M.captures(buf, changes)
     return by_line
   end
 
-  -- Old lines only make sense to the parser in the complete old file.
+  -- To understand old lines, the parser needs the complete old file.
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local old, rows, next_line = {}, {}, 0
   for _, c in ipairs(changes) do
@@ -139,8 +152,12 @@ function M.captures(buf, changes)
   return old_found, new_found
 end
 
---- One old line as virtual text, wide enough for the whole window.
+--- Returns one old line as virtual text, wide enough for the whole window.
+---@param line string
+---@param captures? table[]
 ---@param parts? integer[][] the parts that changed, or nil if the whole line is old
+---@param tabstop integer
+---@return table[] chunks
 function M.virtual_line(line, captures, parts, tabstop)
   local base = parts and 'RvDeleteLine' or 'RvDelete'
   local cuts = { [0] = true, [#line] = true }

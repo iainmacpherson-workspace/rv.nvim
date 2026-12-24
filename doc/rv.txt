@@ -31,8 +31,8 @@ one in the same project takes over when it gets the focus.
 ==============================================================================
 THE REVIEW IN THE CODE                                             *rv-review*
 
-Claude's text is green. The text that it replaced is above it, in red. You can
-edit the file as normal.
+The agent's text is green. The text that it replaced is above it, in red. You
+can edit the file as normal.
 
 If a whole line is new or removed, it has a band of color. If only a part of a
 line changed, the band is faint, and that part has a strong color.
@@ -46,8 +46,8 @@ A revert asks for a reason, and then saves the file. <Esc> cancels the revert.
 The cursor stays at a reverted change. To undo the revert, press |u| and save the
 file. If the revert deleted the file, an undo does not bring it back.
 
-If Claude changes a file with your unsaved edits, your text stays. When you save,
-Vim warns you. To load Claude's version, use `:e!`.
+If the agent changes a file with your unsaved edits, your text stays. When you
+save, Vim warns you. To load the agent's version, use `:e!`.
 
 ==============================================================================
 KEYS AND COMMANDS                                              *rv-keys* *:Rv*
@@ -66,7 +66,7 @@ example:
     map('n', '<leader>vr', 'revert', 'Revert the change')
     map('n', '<leader>vR', 'revert_file', 'Revert all changes in the file')
     map({ 'n', 'x' }, '<leader>vc', 'comment', 'Comment on the lines')
-    map('n', '<leader>vs', 'submit', 'Submit to Claude')
+    map('n', '<leader>vs', 'submit', 'Submit to the agent')
     map('n', '<leader>vt', 'toggle', 'Show or hide the review')
 <
 Each mapping has a command. `:Rv accept` does the same as `<Plug>(rv-accept)`.

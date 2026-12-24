@@ -12,33 +12,36 @@ local client
 local ready = false
 
 M.root = nil ---@type string?
-M.stopped = false -- by the user
---- Why the server does not run.
-M.problem = 'It is not started.'
+M.stopped = false -- the user stopped it
+M.problem = 'It did not start yet.'
 
---- The project folder for the current folder.
+--- Returns the project folder for the current folder.
+---@return string?
 function M.find_root()
   local cwd = vim.uv.cwd()
   return cwd and util.real(vim.fs.root(cwd, '.git') or cwd)
 end
 
 --- Reports whether the server runs or starts.
+---@return boolean
 function M.active()
   return client ~= nil
 end
 
+--- Reports whether the server is ready.
+---@return boolean
 function M.running()
   return ready
 end
 
---- Puts new lines in a file and saves it.
+--- Replaces lines of a file and saves it.
 local function replace(uri, edits)
   local buf = vim.uri_to_bufnr(uri)
   vim.fn.bufload(buf)
   for _, edit in ipairs(edits) do
     local first, last = edit.range.start.line, edit.range['end'].line
     local lines = edit.newText == '' and {} or vim.split((edit.newText:gsub('\n$', '')), '\n', { plain = true })
-    -- A buffer always has a line, also if the file is empty.
+    -- A buffer always has a line, even if the file is empty.
     if last == 0 and vim.fn.getfsize(vim.api.nvim_buf_get_name(buf)) <= 0 then
       last = 1
     end
@@ -66,6 +69,7 @@ local function delete(uri)
   end
 end
 
+--- Does the edit of a workspace/applyEdit request.
 local function apply_edit(edit)
   for uri, edits in pairs(edit.changes or {}) do
     replace(uri, edits)
@@ -76,9 +80,11 @@ local function apply_edit(edit)
 end
 
 --- Starts the server for a project.
+---@param root string
 ---@param quiet? boolean do not tell the user about a problem
 function M.start(root, quiet)
   M.stop()
+  --- Records why the server does not run.
   local function fail(problem)
     M.problem = problem
     if not quiet then
@@ -107,20 +113,20 @@ function M.start(root, quiet)
     end,
     on_exit = vim.schedule_wrap(function()
       if client ~= this then
-        return -- M.stop, or a new server
+        return -- M.stop ended it, or a new server runs
       end
       local was_ready = ready
       client, ready = nil, false
       review.reset()
       if was_ready then
-        M.problem = 'It ended unexpectedly.'
-        util.error('rv ended unexpectedly. ":Rv start" starts it again.')
+        M.problem = 'It stopped unexpectedly.'
+        util.error('rv stopped unexpectedly. ":Rv start" starts it again.')
       end
     end),
   }, { cwd = root })
   client = this
   M.root = root
-  M.problem = 'It is starting.'
+  M.problem = 'It starts now.'
 
   client.request('initialize', { rootUri = vim.uri_from_fname(root) }, function(err)
     if client ~= this then
@@ -137,6 +143,7 @@ function M.start(root, quiet)
   end)
 end
 
+--- Stops the server and forgets the review.
 function M.stop()
   local old = client
   client, ready = nil, false
@@ -147,11 +154,14 @@ function M.stop()
   review.reset()
 end
 
---- Sends a request. fn gets the result. If there is an error, the user sees it, and
---- fn does not run.
+--- Sends a request. If there is an error, the user sees it, and fn does not
+--- run.
+---@param method string
+---@param params? table
+---@param fn? fun(result: any)
 function M.request(method, params, fn)
   if not ready then
-    return util.warn('rv is not running. ' .. M.problem)
+    return util.warn('rv does not run. ' .. M.problem)
   end
   client.request(method, params or vim.empty_dict(), function(err, result)
     if err then
@@ -162,6 +172,8 @@ function M.request(method, params, fn)
   end)
 end
 
+--- Tells the server that the user saved a file.
+---@param path string
 function M.saved(path)
   if ready then
     client.notify('textDocument/didSave', { textDocument = { uri = vim.uri_from_fname(path) } })

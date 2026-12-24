@@ -17,7 +17,7 @@ local commands = {
   revert = 'Revert the change',
   revert_file = 'Revert all changes in the file',
   comment = 'Comment',
-  submit = 'Submit to Claude',
+  submit = 'Submit to the agent',
   toggle = 'Show or hide the review in the code',
   start = 'Start the server',
   stop = 'Stop the server',
@@ -43,7 +43,7 @@ vim.api.nvim_create_user_command('Rv', function(args)
 end, {
   nargs = '?',
   range = true,
-  desc = 'Review the changes of Claude',
+  desc = 'Review the changes of the agent',
   complete = function(lead)
     local names = vim.tbl_filter(function(name)
       return vim.startswith(name, lead)
@@ -53,6 +53,7 @@ end, {
   end,
 })
 
+--- Starts the plugin after the config of the user.
 local function load()
   vim.schedule(function()
     require('rv').load()
