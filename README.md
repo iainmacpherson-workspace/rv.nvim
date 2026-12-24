@@ -24,7 +24,7 @@ You need Neovim 0.11 or later.
 
 ## Use
 
-Start Neovim and Claude Code in the folder of your project. When the agent stops, Neovim tells you, and your buffers show the review. `:help rv` describes the rest.
+Start Neovim and your agent in the folder of your project. When the agent stops, Neovim tells you, and your buffers show the review. `:help rv` describes the rest.
 
 ## Tests
 
