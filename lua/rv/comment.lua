@@ -8,11 +8,13 @@ local ns = vim.api.nvim_create_namespace('rv.comment')
 
 --- Returns a name for the title, for example "a.txt:3-4".
 local function place_name(place)
-  local lines = tostring(place.start + 1)
-  if place.stop - place.start > 1 then
-    lines = lines .. '-' .. place.stop
+  local name = vim.fs.basename(place.path) .. ':' .. place.start + 1
+  if place.start == place.stop then
+    return 'deleted lines at ' .. name
+  elseif place.stop - place.start > 1 then
+    return name .. '-' .. place.stop
   end
-  return vim.fs.basename(place.path) .. ':' .. lines
+  return name
 end
 
 --- Sends the text of a comment to rv.
@@ -53,14 +55,16 @@ function M.open(win, place)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, '\n', { plain = true }))
   vim.bo[buf].modified = false
 
-  local last = math.max(place.stop, place.start + 1) - 1
-  vim.api.nvim_buf_set_extmark(code, ns, place.start, 0, {
-    end_row = last + 1,
-    hl_group = 'Visual',
-    hl_eol = true,
-    strict = false,
-    priority = 150,
-  })
+  local last = math.min(math.max(place.stop - 1, place.start), vim.api.nvim_buf_line_count(code) - 1)
+  if place.start < place.stop then
+    vim.api.nvim_buf_set_extmark(code, ns, place.start, 0, {
+      end_row = last + 1,
+      hl_group = 'Visual',
+      hl_eol = true,
+      strict = false,
+      priority = 150,
+    })
+  end
 
   local width = math.min(80, math.max(40, vim.api.nvim_win_get_width(win) - 10))
   --- Returns the height of the window for its text.
@@ -69,7 +73,7 @@ function M.open(win, place)
   end
   -- Leave room below the lines.
   vim.api.nvim_win_call(win, function()
-    vim.api.nvim_win_set_cursor(win, { math.min(last + 1, vim.api.nvim_buf_line_count(code)), 0 })
+    vim.api.nvim_win_set_cursor(win, { last + 1, 0 })
     if vim.api.nvim_win_get_height(win) - vim.fn.winline() < height() + 2 then
       vim.cmd('normal! zz')
     end

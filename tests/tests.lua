@@ -229,6 +229,43 @@ return {
     w:agent_reads(w:agent_starts(), 'comment lines="3-4"', 'Both.')
   end },
 
+  { 'a comment on deleted lines', function(w)
+    w:write('a.txt', BEFORE)
+    local user = w:opens_neovim({ file = 'a.txt' })
+    w:agent_edits({ ['a.txt'] = 'two\nthree\nfive\nsix\n' })
+    user:sees('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'The agent is done')
+    for _, keys in ipairs({ 'ggFirst.', '3GMiddle.', 'GLast.' }) do
+      local go, text = keys:match('^(%d*[gG]+)(.*)$')
+      user:types(go, '<Space>vc')
+      user:sees('Comment on deleted lines at a.txt:')
+      user:types(text .. '<C-s>')
+      user:sees('┃ ' .. text)
+    end
+    user:types('gg')
+    user:sees('one', '┃ First.', 'two', 'three', 'four', '┃ Middle.', 'five', 'six', 'seven', '┃ Last.')
+    user:types('3G', '<Space>vc')
+    user:sees('Change comment on deleted lines at a.txt:3')
+    user:types('<Esc>q', '3GV', '<Space>vc')
+    user:sees('Comment on a.txt:3')
+    user:types('Line.<C-s>')
+    user:sees('┃ Middle.', 'five', '┃ Line.')
+    w:agent_reads(w:agent_starts(), 'First.', '-one', 'Middle.', '-four', 'Line.', 'Last.', '-seven')
+  end },
+
+  { 'a comment on deleted lines from the list', function(w)
+    w:write('a.txt', BEFORE)
+    local user = w:opens_neovim({ file = 'a.txt' })
+    w:agent_edits({ ['a.txt'] = 'one\nthree\nfour\nfive\nsix\nseven\n' })
+    user:sees('two', 'three', 'The agent is done')
+    user:types('<Space>vv')
+    user:is_at('- two')
+    user:types('c')
+    user:sees('Comment on deleted lines at a.txt:2')
+    user:types('Why?<C-s>')
+    user:sees('- two', '┃ Why?')
+    w:agent_reads(w:agent_starts(), 'Why?', '-two')
+  end },
+
   { 'the user can change and delete a comment', function(w)
     local user = reviewing(w)
     user:types('3G', '<Space>vc')

@@ -149,14 +149,14 @@ function M.accept_file() M.accept_changes(file_here()) end
 function M.revert_file() M.revert_changes(file_here()) end
 
 --- Opens the window to write a comment on some lines. Without lines, it is for
---- the current line or for the comment there.
+--- the deleted lines at the cursor, the comment there, or the current line.
 ---@param first? integer counted from 1
 ---@param last? integer
 function M.comment(first, last)
   if not open() then
     return
   end
-  local path, line = here()
+  local path, line, line_count = here()
   if path == '' or not vim.fs.relpath(server.root, path) then
     return util.warn('You can comment only on files of the project.')
   end
@@ -165,7 +165,9 @@ function M.comment(first, last)
   end
   local place = { path = path, start = (first or line + 1) - 1, stop = last or line + 1 }
   if not first then
-    place = review.comment_at(path, line) or place
+    local change = review.change_at(path, line, line_count)
+    local deleted = change and change.start == change.stop and change
+    place = deleted or review.comment_at(path, line) or place
   end
   comment.open(vim.api.nvim_get_current_win(), place)
 end

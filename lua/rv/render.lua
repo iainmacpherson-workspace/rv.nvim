@@ -25,8 +25,22 @@ local function sign(buf, line, text, group, priority)
   mark(buf, line, { sign_text = text, sign_hl_group = group, priority = priority or 20 })
 end
 
---- Shows a change: the old lines, the new lines and the signs.
-local function draw_change(buf, change, old_captures, new_captures, line_count)
+--- Returns the text of a comment as virtual lines.
+local function comment_lines(buf, comment)
+  local lines = {}
+  local width = 90
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    width = math.min(width, vim.api.nvim_win_get_width(win) - vim.fn.getwininfo(win)[1].textoff - 5)
+  end
+  for _, text in ipairs(util.wrap(comment.text, width)) do
+    lines[#lines + 1] = { { '  ┃ ', 'RvComment' }, { text, 'RvComment' } }
+  end
+  return lines
+end
+
+--- Shows a change: the old lines, the new lines and the signs. If the change
+--- only deletes lines, it can have a comment.
+local function draw_change(buf, change, comment, old_captures, new_captures, line_count)
   local added = change.stop - change.start
   local lines = vim.api.nvim_buf_get_lines(buf, change.start, change.stop, false)
 
@@ -56,6 +70,12 @@ local function draw_change(buf, change, old_captures, new_captures, line_count)
   -- line after them.
   local at_end = change.start >= line_count
   local anchor = at_end and line_count - 1 or change.start
+  if comment then
+    -- Neovim can mix up the order of two marks, so the comment is in the same
+    -- mark as the old lines.
+    vim.list_extend(old, comment_lines(buf, comment))
+    sign(buf, anchor, '●', 'RvComment', 21)
+  end
   if #old > 0 then
     mark(buf, anchor, { virt_lines = old, virt_lines_above = not at_end, virt_lines_overflow = 'scroll' })
   end
@@ -71,33 +91,24 @@ end
 --- Shows a comment below its lines.
 local function draw_comment(buf, comment, line_count)
   local last = math.max(0, math.min(math.max(comment.stop, 1), line_count) - 1)
-  local lines = {}
-  local width = 90
-  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    width = math.min(width, vim.api.nvim_win_get_width(win) - vim.fn.getwininfo(win)[1].textoff - 5)
-  end
-  for _, text in ipairs(util.wrap(comment.text, width)) do
-    lines[#lines + 1] = { { '  ┃ ', 'RvComment' }, { text, 'RvComment' } }
-  end
-  mark(buf, last, { virt_lines = lines, virt_lines_overflow = 'scroll', priority = 91 })
+  mark(buf, last, { virt_lines = comment_lines(buf, comment), virt_lines_overflow = 'scroll', priority = 91 })
   for line = math.min(comment.start, last), last do
     sign(buf, line, '●', 'RvComment', 21)
   end
 end
 
---- Makes old lines above the first line of a file visible. Neovim hides virtual
---- lines there.
+--- Makes old lines and comments above the first line of a file visible. Neovim
+--- hides virtual lines there.
 local function show_top(buf)
-  local file = review.files[util.buf_path(buf) or '']
-  local first = file and file.changes[1]
-  if not (first and first.start == 0 and #first.old > 0) then
-    return
+  local above = 0
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, { 0, 0 }, { 0, -1 }, { details = true })) do
+    above = above + (m[4].virt_lines_above and #m[4].virt_lines or 0)
   end
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     vim.api.nvim_win_call(win, function()
       local view = vim.fn.winsaveview()
-      if view.topline == 1 and view.topfill == 0 then
-        vim.fn.winrestview({ topfill = math.min(#first.old, vim.api.nvim_win_get_height(win) - 1) })
+      if view.topline == 1 and view.topfill < above then
+        vim.fn.winrestview({ topfill = math.min(above, vim.api.nvim_win_get_height(win) - 1) })
       end
     end)
   end
@@ -122,11 +133,23 @@ function M.draw(buf)
   end
   local line_count = vim.api.nvim_buf_line_count(buf)
   local old, new = oldtext.captures(buf, file.changes)
+  local on_deletion = {} ---@type table<integer, rv.Comment> the first line: the comment
+  for _, comment in ipairs(file.comments) do
+    if comment.start == comment.stop then
+      on_deletion[comment.start] = comment
+    end
+  end
   for _, change in ipairs(file.changes) do
-    draw_change(buf, change, old[change.id], new[change.id], line_count)
+    local comment = change.start == change.stop and on_deletion[change.start] or nil
+    if comment then
+      on_deletion[change.start] = nil
+    end
+    draw_change(buf, change, comment, old[change.id], new[change.id], line_count)
   end
   for _, comment in ipairs(file.comments) do
-    draw_comment(buf, comment, line_count)
+    if comment.start < comment.stop or on_deletion[comment.start] then
+      draw_comment(buf, comment, line_count)
+    end
   end
   show_top(buf)
 end

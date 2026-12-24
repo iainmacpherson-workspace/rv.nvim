@@ -97,7 +97,7 @@ local function build(width)
       entries[#entries + 1] = { line = c.start, change = c, key = c.id }
     end
     for _, c in ipairs(file.comments) do
-      entries[#entries + 1] = { line = math.max(c.stop - 1, 0), comment = c, key = c.path .. ':' .. c.start }
+      entries[#entries + 1] = { line = math.max(c.stop - 1, c.start), comment = c, key = c.path .. ':' .. c.start }
     end
     table.sort(entries, function(a, b)
       if a.line ~= b.line then
@@ -297,12 +297,6 @@ function M.comment()
   local item = item_here()
   local place = item and (item.comment or item.change)
   local win = place and preview()
-  if win and item.change and place.start == place.stop then
-    -- Deleted lines: the comment belongs to the line below them, or to the
-    -- last.
-    local first = math.min(place.start, vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win)) - 1)
-    place = { path = place.path, start = first, stop = first + 1 }
-  end
   if win then
     comment.open(win, place)
   end

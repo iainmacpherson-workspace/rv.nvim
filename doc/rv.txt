@@ -99,6 +99,9 @@ THE WINDOW OF A COMMENT                                           *rv-comment*
 To save, use |:w|. If the line has a comment, the window contains its text. If you
 save an empty text, the plugin deletes the comment.
 
+At deleted lines, the comment is for these lines. To comment on the line at the
+cursor, select it first.
+
                                                              *rv-comment-keys*
 `ftplugin/rvcomment.lua` in the plugin sets the keys. To change them, use the
 file `after/ftplugin/rvcomment.lua` in your config.
