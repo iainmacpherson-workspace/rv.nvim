@@ -9,6 +9,7 @@ local defaults = {
   panel = {
     position = 'right',
     width = 44,
+    height = 12,
   },
 }
 

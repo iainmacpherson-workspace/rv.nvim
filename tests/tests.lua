@@ -478,6 +478,16 @@ return {
     user:sees('The server runs', 'hooks are missing', 'PreToolUse', 'asyncRewake')
   end },
 
+  { 'the list below the code', function(w)
+    w:write('a.txt', BEFORE)
+    local user = w:opens_neovim({ file = 'a.txt', position = 'bottom' })
+    w:agent_edits({ ['a.txt'] = AFTER })
+    user:types('<Space>vv')
+    user:sees('TWO', 'Review', '2 changes', 'a.txt', 'accept', 'close')
+    user:types('a')
+    user:sees('TWO', 'Review', '1 change')
+  end },
+
   { 'the settings in the README', function(w)
     local readme = table.concat(vim.fn.readfile(w.plugin .. '/README.md'), '\n')
     w:write('.claude/settings.json', readme:match('```json\n(.-)```'))

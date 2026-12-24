@@ -114,8 +114,9 @@ These are the defaults:
       auto_advance = true,      -- go to the next change after accept
       hints = true,             -- show the keys at the change under the cursor
       panel = {
-        position = 'right',     -- or 'left'
-        width = 44,
+        position = 'right',     -- or 'left', 'top' or 'bottom'
+        width = 44,             -- for 'right' and 'left'
+        height = 12,            -- for 'top' and 'bottom'
       },
     })
 <
