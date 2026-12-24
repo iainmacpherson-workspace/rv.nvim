@@ -95,10 +95,10 @@ end
 
 ------------------------------------------------------------------ the agent
 
---- Starts "rv hook" for an event, as the agent does.
+--- Starts the hook of an event, as Claude Code does.
 function World:hook(event, extra)
   local input = vim.tbl_extend('force', { hook_event_name = event, session_id = 'session' }, extra or {})
-  local job = vim.system({ self.rv, 'hook' }, { stdin = vim.json.encode(input), text = true, env = self:env() })
+  local job = vim.system({ self.rv, 'hook', 'claude' }, { stdin = vim.json.encode(input), text = true, env = self:env() })
   self.jobs[#self.jobs + 1] = job
   return job
 end

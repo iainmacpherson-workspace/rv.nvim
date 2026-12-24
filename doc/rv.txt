@@ -15,7 +15,7 @@ CONTENTS                                                        *rv* *rv.nvim*
 ==============================================================================
 SETUP                                                               *rv-setup*
 
-1. Install the program `rv` and its settings for Claude Code. The README of rv
+1. Install the program `rv` and its settings for your agent. The README of rv
    tells you how. It also explains the review itself.
 2. Map your keys: |rv-keys|.
 3. Run `:checkhealth rv`. It tells you if something is missing.

@@ -472,7 +472,7 @@ return {
   end },
 
   { 'the health check', function(w)
-    w:write('.claude/settings.json', '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"rv","args":["hook"]}]}]}}')
+    w:write('.claude/settings.json', '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"rv","args":["hook","claude"]}]}]}}')
     local user = w:opens_neovim()
     user:types(':checkhealth rv<CR>')
     user:sees('The server runs', 'hooks are missing', 'PreToolUse', 'asyncRewake')
