@@ -18,12 +18,13 @@ SETUP                                                               *rv-setup*
 1. Install the program `rv`. lazy.nvim does this when it installs or updates the
    plugin. With a different plugin manager, run `nvim -l build.lua` in the
    folder of the plugin. You need Go for this.
-2. Add the settings for your agent. The README of rv tells you how. It also
-   explains the review itself.
+2. Add the settings for your agent. They are in the README of this plugin.
 3. Map your keys: |rv-keys|.
 4. Run `:checkhealth rv`. It tells you if something is missing.
 
 It is not necessary to call `setup()`.
+
+The README of rv explains the review itself.
 
 The server starts when you open Neovim in a project. A project is the folder
 with ".git" at or above the current folder, or else the current folder.
