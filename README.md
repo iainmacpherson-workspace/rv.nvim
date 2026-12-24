@@ -23,6 +23,8 @@ You need:
 
    With a different plugin manager, run `nvim -l build.lua` in the folder of the plugin after each install and update.
 
+   If only rv has an update, run `:Lazy build rv.nvim` to install it.
+
 2. Add these settings for Claude Code to `~/.claude/settings.json`. If the file already has `permissions` or `hooks`, add the new entries to them.
 
    ```json

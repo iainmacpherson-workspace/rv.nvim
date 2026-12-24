@@ -152,15 +152,15 @@ local KEYS = [[
 ]]
 
 --- Starts Neovim with a config, and returns its user.
----@param opts? { file?: string, program?: string, keys?: string }
+---@param opts? { file?: string, program?: string, keys?: string, position?: string }
 function World:opens_neovim(opts)
   opts = opts or {}
   self:write('../config/nvim/init.lua', ([[
     vim.g.mapleader = ' '
     vim.opt.runtimepath:prepend(%q)
-    require('rv').setup({ cmd = { %q, 'serve' } })
+    require('rv').setup({ cmd = { %q, 'serve' }, panel = { position = %q } })
     %s
-  ]]):format(self.plugin, opts.program or self.rv, opts.keys or KEYS))
+  ]]):format(self.plugin, opts.program or self.rv, opts.position or 'right', opts.keys or KEYS))
   local args = {
     vim.v.progpath, '--embed', '--headless', '-n', '-i', 'NONE',
     '--cmd', 'set columns=100 lines=30 termguicolors',

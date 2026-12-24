@@ -131,12 +131,20 @@ local function build(width)
   end
 
   add({})
+  local column, chunks = 32, {}
+  local per_line = math.max(math.floor(width / column), 1)
   for _, h in ipairs(HELP) do
     local key = util.key(h[1], buf)
     if key then
-      add({ { (' %s '):format(key), 'RvHintKey' }, { ' ' .. h[2], 'RvHint' } })
+      if #chunks == 2 * per_line then
+        add(chunks)
+        chunks = {}
+      end
+      key = (' %s '):format(key)
+      vim.list_extend(chunks, { { key, 'RvHintKey' }, { (' %-' .. column - #key - 1 .. 's'):format(h[2]), 'RvHint' } })
     end
   end
+  add(chunks)
   return lines, meaning
 end
 
@@ -308,6 +316,13 @@ function M.delete_comment()
   end
 end
 
+local SPLIT = {
+  left = 'topleft vsplit',
+  right = 'botright vsplit',
+  top = 'topleft split',
+  bottom = 'botright split',
+}
+
 --- Opens the list, or goes to it.
 function M.open()
   local win = panel_win()
@@ -331,13 +346,18 @@ function M.open()
     })
   end
   local opts = config.options.panel
-  vim.cmd((opts.position == 'left' and 'topleft' or 'botright') .. ' vsplit')
+  local beside = opts.position == 'left' or opts.position == 'right'
+  vim.cmd(SPLIT[opts.position])
   win = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_buf(win, buf)
-  vim.api.nvim_win_set_width(win, math.min(opts.width, math.floor(vim.o.columns * 0.4)))
+  if beside then
+    vim.api.nvim_win_set_width(win, math.min(opts.width, math.floor(vim.o.columns * 0.4)))
+  else
+    vim.api.nvim_win_set_height(win, math.min(opts.height, math.floor(vim.o.lines * 0.4)))
+  end
   for option, value in pairs({
     number = false, relativenumber = false, signcolumn = 'no', foldcolumn = '0', wrap = false, list = false,
-    spell = false, cursorline = true, winfixwidth = true, winfixbuf = true, statuscolumn = '', colorcolumn = '', fillchars = 'eob: ',
+    spell = false, cursorline = true, winfixwidth = beside, winfixheight = not beside, winfixbuf = true, statuscolumn = '', colorcolumn = '', fillchars = 'eob: ',
   }) do
     vim.api.nvim_set_option_value(option, value, { win = win, scope = 'local' })
   end
