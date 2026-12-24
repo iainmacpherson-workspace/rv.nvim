@@ -6,10 +6,9 @@ This plugin shows an [rv](https://github.com/iainmacpherson-workspace/rv-core) r
 
 ## Install
 
-You need Neovim 0.11 or later.
+You need Neovim 0.11 or later, and Go. The folder that Go uses for programs, usually `~/go/bin`, must be in your `PATH`.
 
-1. Install rv. Its README tells you how.
-2. Add this plugin, for example with lazy.nvim:
+1. Add this plugin with lazy.nvim, which then also installs rv:
 
    ```lua
    {
@@ -19,6 +18,9 @@ You need Neovim 0.11 or later.
    }
    ```
 
+   With a different plugin manager, run `nvim -l build.lua` in the folder of the plugin after each install and update.
+
+2. Add the settings for your agent. The README of rv tells you how.
 3. Map your keys. `:help rv-keys` has an example that you can copy.
 4. Start Neovim again and run `:checkhealth rv`. It tells you if something is missing.
 
