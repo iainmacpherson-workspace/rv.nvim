@@ -477,4 +477,12 @@ return {
     user:types(':checkhealth rv<CR>')
     user:sees('The server runs', 'hooks are missing', 'PreToolUse', 'asyncRewake')
   end },
+
+  { 'the settings in the README', function(w)
+    local readme = table.concat(vim.fn.readfile(w.plugin .. '/README.md'), '\n')
+    w:write('.claude/settings.json', readme:match('```json\n(.-)```'))
+    local user = w:opens_neovim()
+    user:types(':checkhealth rv<CR>')
+    user:sees('The settings are complete.')
+  end },
 }
