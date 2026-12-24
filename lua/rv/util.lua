@@ -1,7 +1,11 @@
 local M = {}
 
---- Shows a message. In Insert mode, the user would not see it: then it waits.
+--- Shows a message. In Insert mode, the user would not see it, so it waits
+--- until they leave Insert mode.
+---@param message string
+---@param level? integer
 function M.notify(message, level)
+  --- Shows the message now.
   local function show()
     vim.notify(message, level or vim.log.levels.INFO, { title = 'rv' })
   end
@@ -12,19 +16,24 @@ function M.notify(message, level)
   end
 end
 
+--- Shows a warning.
+---@param message string
 function M.warn(message)
   M.notify(message, vim.log.levels.WARN)
 end
 
+--- Shows an error.
+---@param message string
 function M.error(message)
   M.notify(message, vim.log.levels.ERROR)
 end
 
---- The user's shortest key for the <Plug> mapping of an action, or nil. A key of the
---- buffer comes before a key for all buffers.
+--- Returns the user's shortest key for the <Plug> mapping of an action, or nil.
+--- A key of the buffer comes before a key for all buffers.
 ---@param action string for example "accept"
 ---@param buf? integer
 ---@param mode? string
+---@return string?
 function M.key(action, buf, mode)
   local plug = ('<Plug>(rv-%s)'):format(action)
   for _, maps in ipairs({ vim.api.nvim_buf_get_keymap(buf or 0, mode or 'n'), vim.api.nvim_get_keymap(mode or 'n') }) do
@@ -40,17 +49,24 @@ function M.key(action, buf, mode)
   end
 end
 
---- The key for an action, or its command.
+--- Returns the key for an action, or its command if it has no key.
+---@param action string
+---@return string
 function M.key_or_command(action)
   return M.key(action) or ':Rv ' .. action
 end
 
---- "1 change", "2 changes"
+--- Returns a number with its noun, for example "1 change" or "2 changes".
+---@param n integer
+---@param noun string
+---@return string
 function M.count(n, noun)
   return ('%d %s%s'):format(n, noun, n == 1 and '' or 's')
 end
 
---- One name for a file, also if a path has a symbolic link.
+--- Returns one name for a file, even if a path has a symbolic link.
+---@param path string
+---@return string
 function M.real(path)
   local folder = vim.uv.fs_realpath(vim.fs.dirname(path))
   if folder then
@@ -59,7 +75,9 @@ function M.real(path)
   return vim.fs.normalize(path)
 end
 
---- The path of a buffer with a file, or nil.
+--- Returns the path of a buffer, or nil if it is not a file.
+---@param buf integer
+---@return string?
 function M.buf_path(buf)
   if vim.bo[buf].buftype ~= '' then
     return nil
@@ -71,7 +89,9 @@ function M.buf_path(buf)
   return M.real(name)
 end
 
---- The loaded buffer of a file, or nil.
+--- Returns the loaded buffer of a file, or nil.
+---@param path string
+---@return integer?
 function M.loaded_buf(path)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) and M.buf_path(buf) == path then
@@ -81,6 +101,9 @@ function M.loaded_buf(path)
 end
 
 --- Breaks a text into lines that are not wider than width.
+---@param text string
+---@param width integer
+---@return string[]
 function M.wrap(text, width)
   local out = {}
   for _, line in ipairs(vim.split(text, '\n', { plain = true })) do

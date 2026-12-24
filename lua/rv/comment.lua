@@ -1,4 +1,3 @@
--- The window to write a comment.
 local review = require('rv.review')
 local server = require('rv.server')
 local util = require('rv.util')
@@ -7,6 +6,7 @@ local M = {}
 
 local ns = vim.api.nvim_create_namespace('rv.comment')
 
+--- Returns a name for the title, for example "a.txt:3-4".
 local function place_name(place)
   local lines = tostring(place.start + 1)
   if place.stop - place.start > 1 then
@@ -15,6 +15,7 @@ local function place_name(place)
   return vim.fs.basename(place.path) .. ':' .. lines
 end
 
+--- Sends the text of a comment to rv.
 local function send(place, text)
   server.request('rv/comment', {
     uri = vim.uri_from_fname(place.path),
@@ -26,12 +27,15 @@ local function send(place, text)
   })
 end
 
+--- Deletes a comment.
+---@param comment rv.Comment
 function M.delete(comment)
   send(comment, '')
 end
 
---- Opens the window below the lines from start to stop (counted from 0).
+--- Opens the window to write a comment below its lines.
 ---@param win integer the window that shows the file
+---@param place rv.Place
 function M.open(win, place)
   local existing
   for _, c in ipairs(review.files[place.path] and review.files[place.path].comments or {}) do
@@ -59,6 +63,7 @@ function M.open(win, place)
   })
 
   local width = math.min(80, math.max(40, vim.api.nvim_win_get_width(win) - 10))
+  --- Returns the height of the window for its text.
   local function height()
     return math.max(3, math.min(12, vim.api.nvim_buf_line_count(buf)))
   end
@@ -85,6 +90,7 @@ function M.open(win, place)
   vim.wo[float].linebreak = true
   vim.wo[float].winhighlight = 'NormalFloat:Normal,FloatBorder:RvComment,FloatTitle:RvComment,FloatFooter:RvHint'
 
+  --- Sends the text if it is different.
   local function save()
     text = vim.trim(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
     vim.bo[buf].modified = false
@@ -108,7 +114,8 @@ function M.open(win, place)
       vim.api.nvim_buf_clear_namespace(code, ns, 0, -1)
     end,
   })
-  -- Last, so that the user can change all of the above. This sets the keys.
+  -- This sets the keys. It comes last, so that the user can change all of the
+  -- above.
   vim.bo[buf].filetype = 'markdown.rvcomment'
   vim.api.nvim_win_set_config(float, {
     footer = (' %s saves · %s cancels%s '):format(

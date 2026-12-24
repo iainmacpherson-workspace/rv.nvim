@@ -1,4 +1,3 @@
--- What the user can do in a review.
 local comment = require('rv.comment')
 local config = require('rv.config')
 local review = require('rv.review')
@@ -11,15 +10,16 @@ local M = {}
 --- Reports whether the review is open, and tells the user if it is not.
 local function open()
   if not server.running() then
-    util.warn('rv is not running. ' .. server.problem)
+    util.warn('rv does not run. ' .. server.problem)
   elseif review.working then
-    util.warn('Claude is working. The review opens when it stops.')
+    util.warn('The review is closed while the agent works.')
   else
     return true
   end
   return false
 end
 
+--- Reports whether a file has no unsaved edits, and tells the user if it has.
 --- The line numbers of rv belong to the saved file.
 local function saved(path)
   local buf = util.loaded_buf(path)
@@ -30,12 +30,15 @@ local function saved(path)
   return true
 end
 
+--- Returns the path, the line (counted from 0) and the line count at the
+--- cursor.
 local function here()
   local buf = vim.api.nvim_get_current_buf()
   local line = vim.api.nvim_win_get_cursor(0)[1] - 1
   return util.buf_path(buf) or '', line, vim.api.nvim_buf_line_count(buf)
 end
 
+--- Returns the change under the cursor. If there is none, it tells the user.
 local function change_here()
   if not open() then
     return
@@ -48,13 +51,13 @@ local function change_here()
   if #review.changes() == 0 then
     util.notify('There are no changes to review.')
   else
-    util.warn(('There is no change here. %s goes to the next one.'):format(util.key_or_command('next')))
+    util.warn(('There is no change here. %s goes to the next change.'):format(util.key_or_command('next')))
   end
 end
 
 local decided ---@type { changes: rv.Change[], reverted: boolean, stay?: boolean }?
 
---- After a decision: goes to the next change, or says that there is none. It
+--- Goes to the next change after a decision, or says that there is none. It
 --- waits until the review without the changes is on the screen.
 function M.settle()
   if not decided then
@@ -70,7 +73,7 @@ function M.settle()
   end
   decided = nil
   if #review.changes() == 0 then
-    util.notify(('All changes are reviewed. %s sends the feedback to Claude.'):format(util.key_or_command('submit')))
+    util.notify(('You decided on all changes. %s submits your feedback to the agent.'):format(util.key_or_command('submit')))
   elseif reverted and not stay then
     -- The cursor stays, so that "u" undoes the revert and not something else.
     util.notify(('Reverted. %s goes to the next change.'):format(util.key_or_command('next')))
@@ -79,10 +82,11 @@ function M.settle()
   end
 end
 
---- Does something with each change, one after the other.
+--- Sends a decision for each change, one after the other.
 local function decide(changes, stay, method, params)
   decided = { changes = changes, reverted = method == 'rv/revert', stay = stay }
   local i = 0
+  --- Sends the next decision.
   local function step()
     i = i + 1
     if changes[i] then
@@ -92,6 +96,7 @@ local function decide(changes, stay, method, params)
   step()
 end
 
+--- Accepts changes of one file.
 ---@param changes rv.Change[]
 ---@param stay? boolean do not go to the next change
 function M.accept_changes(changes, stay)
@@ -100,6 +105,7 @@ function M.accept_changes(changes, stay)
   end
 end
 
+--- Asks for a reason and reverts changes of one file.
 ---@param changes rv.Change[]
 ---@param stay? boolean do not go to the next change
 function M.revert_changes(changes, stay)
@@ -116,6 +122,8 @@ function M.revert_changes(changes, stay)
   end)
 end
 
+--- Returns the changes of the current file. If there are none, it tells the
+--- user.
 local function file_here()
   if not open() then
     return {}
@@ -128,20 +136,29 @@ local function file_here()
   return {}
 end
 
+--- Accepts the change under the cursor.
 function M.accept() M.accept_changes({ change_here() }) end
+
+--- Reverts the change under the cursor.
 function M.revert() M.revert_changes({ change_here() }) end
+
+--- Accepts all changes in the current file.
 function M.accept_file() M.accept_changes(file_here()) end
+
+--- Reverts all changes in the current file.
 function M.revert_file() M.revert_changes(file_here()) end
 
---- Writes a comment on the lines from first to last (counted from 1), or on the
---- current line. If the current line has a comment, the user changes it.
+--- Opens the window to write a comment on some lines. Without lines, it is for
+--- the current line or for the comment there.
+---@param first? integer counted from 1
+---@param last? integer
 function M.comment(first, last)
   if not open() then
     return
   end
   local path, line = here()
   if path == '' or not vim.fs.relpath(server.root, path) then
-    return util.warn('You can only comment on files of the project.')
+    return util.warn('You can comment only on files of the project.')
   end
   if not saved(path) then
     return
@@ -153,6 +170,7 @@ function M.comment(first, last)
   comment.open(vim.api.nvim_get_current_win(), place)
 end
 
+--- Submits the review to the agent.
 function M.submit()
   if not open() then
     return
@@ -164,13 +182,14 @@ function M.submit()
   end
   server.request('rv/submit', nil, function(result)
     if result.woken then
-      util.notify('Claude works on your feedback.')
+      util.notify('The agent works on your feedback.')
     else
-      util.notify('The feedback is saved. Claude gets it with your next prompt.')
+      util.notify('rv saved your feedback. The agent gets it with your next prompt.')
     end
   end)
 end
 
+--- Goes to the change that find returns. A count repeats this.
 local function jump(find)
   if not open() then
     return
@@ -192,7 +211,10 @@ local function jump(find)
   end
 end
 
+--- Goes to the next change.
 function M.next() jump(window.next_change) end
+
+--- Goes to the previous change.
 function M.prev() jump(window.prev_change) end
 
 return M

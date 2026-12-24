@@ -41,23 +41,25 @@ function M.stop()
   server.stopped = true
 end
 
---- A short text for the status line. It is empty if there is nothing to say.
+--- Returns a short text for the status line. It is empty if there is nothing to
+--- say.
+---@return string
 function M.status()
   if review.working then
-    return 'Claude works'
+    return 'The agent works'
   end
   local changes = #review.changes()
   return changes > 0 and util.count(changes, 'change') .. ' to review' or ''
 end
 
---- Tells the user when Claude is done, or when a review waits at the start.
+--- Tells the user when the agent is done, or when a review waits at the start.
 ---@param was_working boolean? nil: rv has just started
 local function tell_news(was_working)
   local changes = #review.changes()
   if review.working ~= false or was_working == false or (changes == 0 and not was_working) then
     return
   end
-  local text = was_working and 'Claude is done. ' or ''
+  local text = was_working and 'The agent is done. ' or ''
   if changes == 0 then
     text = text .. 'There are no changes to review.'
   else
@@ -67,17 +69,18 @@ local function tell_news(was_working)
   util.notify(text)
 end
 
---- Loads a file again if it changed on disk. A buffer with unsaved edits stays as
---- it is, because Vim would interrupt the user with a question. When they save, Vim
---- warns them.
+--- Loads a file again if it changed on disk. A buffer with unsaved edits stays
+--- as it is, because Vim would interrupt the user with a question. When they
+--- save, Vim warns them.
 local function reload(buf)
   if vim.api.nvim_buf_is_loaded(buf) and not vim.bo[buf].modified then
     vim.cmd('silent! checktime ' .. buf)
   end
 end
 
---- Shows a new state.
 local was_working
+
+--- Shows a new state of the review.
 local function update()
   if not review.working then
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
@@ -98,6 +101,7 @@ function M.load()
   review.on_update = update
 
   local group = vim.api.nvim_create_augroup('rv', { clear = true })
+  --- Creates an autocommand of the plugin.
   local function on(events, fn)
     vim.api.nvim_create_autocmd(events, { group = group, callback = fn })
   end
@@ -129,6 +133,7 @@ function M.load()
     end
   end)
 
+  --- Starts the server if the options allow it and the user did not stop it.
   local function autostart()
     local root = config.options.autostart and server.find_root()
     if root and not server.stopped and not (server.active() and root == server.root) then

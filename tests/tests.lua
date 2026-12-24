@@ -1,29 +1,29 @@
 local BEFORE = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
 local AFTER = 'one\nTWO\nthree\nfour\nFIVE\nsix\nseven\n'
 
---- The user has a.txt open, and Claude changed two lines of it.
+--- The user has a.txt open, and the agent changed two lines of it.
 local function reviewing(w)
   w:write('a.txt', BEFORE)
   local user = w:opens_neovim({ file = 'a.txt' })
-  local hook = w:claude_edits({ ['a.txt'] = AFTER })
+  local hook = w:agent_edits({ ['a.txt'] = AFTER })
   user:sees('two', 'TWO')
   return user, hook
 end
 
 return {
-  { 'shows old and new text when Claude stops', function(w)
+  { 'shows old and new text when the agent stops', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
     user:sees('one', 'two', 'seven')
-    w:claude_edits({ ['a.txt'] = AFTER, ['b.txt'] = 'new\n' })
+    w:agent_edits({ ['a.txt'] = AFTER, ['b.txt'] = 'new\n' })
     user:sees('one', 'two', 'TWO', 'three', 'four', 'five', 'FIVE', 'six')
-    user:sees('Claude is done. To review: 3 changes in 2 files.')
+    user:sees('The agent is done. To review: 3 changes in 2 files.')
   end },
 
-  { 'only the changed words of a line are marked', function(w)
+  { 'a strong color marks only the changed words of a line', function(w)
     w:write('a.txt', 'data = encode(message)\nwrite(client, data)\nread(client, 1024)\n')
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = 'payload = encode(message)\nwith lock:\n    write(client, payload)\nread(client, 4096)\n' })
+    w:agent_edits({ ['a.txt'] = 'payload = encode(message)\nwith lock:\n    write(client, payload)\nread(client, 4096)\n' })
     user:sees('1024', 'payload', 'with lock', '4096')
     local word, rest = user:look('4096'), user:look('read(client, 4096)')
     assert(word ~= rest)
@@ -35,7 +35,7 @@ return {
   { 'old text has the colors of its language', function(w)
     w:write('a.lua', 'local one = 1\n')
     local user = w:opens_neovim({ file = 'a.lua' })
-    w:claude_edits({ ['a.lua'] = 'local two = 1\n' })
+    w:agent_edits({ ['a.lua'] = 'local two = 1\n' })
     user:sees('local one = 1', 'local two = 1')
     assert(user:look('local one') ~= user:look(' = 1'))
   end },
@@ -44,7 +44,7 @@ return {
     w:write('a.txt', BEFORE)
     w:write('b.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = AFTER, ['b.txt'] = 'ONE' .. BEFORE:sub(4) })
+    w:agent_edits({ ['a.txt'] = AFTER, ['b.txt'] = 'ONE' .. BEFORE:sub(4) })
     user:sees('TWO')
     user:types(']r')
     user:is_at('TWO')
@@ -65,14 +65,14 @@ return {
   { 'deleted lines belong to the line below them, or to the last line', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = 'one\nthree\nfour\nfive\nsix\n' })
-    user:sees('one', 'two', 'three', 'six', 'seven', 'Claude is done')
+    w:agent_edits({ ['a.txt'] = 'one\nthree\nfour\nfive\nsix\n' })
+    user:sees('one', 'two', 'three', 'six', 'seven', 'The agent is done')
     user:types(']r')
     user:is_at('three')
     user:types('<Space>va')
     user:is_at('six')
     user:types('<Space>va')
-    user:sees('All changes are reviewed.')
+    user:sees('You decided on all changes.')
   end },
 
   { 'deleted lines at the end of a file are visible', function(w)
@@ -82,8 +82,8 @@ return {
     end
     w:write('a.txt', table.concat(lines))
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = table.concat(lines, '', 1, 50) })
-    user:sees('Claude is done')
+    w:agent_edits({ ['a.txt'] = table.concat(lines, '', 1, 50) })
+    user:sees('The agent is done')
     user:types(']r')
     user:sees('line 50.', 'line 51.', 'line 60.')
     user:types('gg', '<Space>vv')
@@ -96,11 +96,11 @@ return {
     user:is_at('FIVE')
     user:does_not_see('two')
     user:types('<Space>va')
-    user:sees('All changes are reviewed.')
+    user:sees('You decided on all changes.')
     w:file_is('a.txt', AFTER)
     user:types('<Space>vs')
-    user:sees('Claude gets it with your next prompt.')
-    w:claude_reads(w:claude_starts(), 'accepted', 'accepted')
+    user:sees('The agent gets it with your next prompt.')
+    w:agent_reads(w:agent_starts(), 'accepted', 'accepted')
   end },
 
   { 'revert restores the file and sends the reason', function(w)
@@ -111,10 +111,10 @@ return {
     w:file_is('a.txt', (AFTER:gsub('TWO', 'two')))
     user:sees('Reverted. ]r goes to the next change.')
     user:is_at('two') -- the cursor stays, for "u"
-    w:claude_reads(w:claude_starts(), 'reverted', 'no capitals')
+    w:agent_reads(w:agent_starts(), 'reverted', 'no capitals')
   end },
 
-  { 'a revert can be canceled and undone', function(w)
+  { 'the user can cancel and undo a revert', function(w)
     local user = reviewing(w)
     user:types(']r', '<Space>vr')
     user:sees('Why revert?')
@@ -132,7 +132,7 @@ return {
   { 'an undo of a revert keeps the rest of the review in place', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = 'one\nNEW 1\nNEW 2\nNEW 3\ntwo\nthree\nfour\nFIVE\nsix\nseven\n' })
+    w:agent_edits({ ['a.txt'] = 'one\nNEW 1\nNEW 2\nNEW 3\ntwo\nthree\nfour\nFIVE\nsix\nseven\n' })
     user:sees('NEW 3', 'five', 'FIVE')
     user:types('10G', '<Space>vcLast.<C-s>')
     user:sees('seven', '┃ Last.')
@@ -159,14 +159,14 @@ return {
     user:types(']r', 'ccZWEI<Esc>', 'ggOtop<Esc>', ':w<CR>')
     user:does_not_see('two')
     user:sees('top', 'one', 'ZWEI', 'five', 'FIVE')
-    w:claude_reads(w:claude_starts(), 'edited', 'open')
+    w:agent_reads(w:agent_starts(), 'edited', 'open')
   end },
 
   { 'accept and revert of a whole file', function(w)
     w:write('a.txt', BEFORE)
     w:write('b.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = AFTER, ['b.txt'] = AFTER })
+    w:agent_edits({ ['a.txt'] = AFTER, ['b.txt'] = AFTER })
     user:sees('TWO')
     user:types('<Space>vR')
     user:sees('Why revert these 2 changes?')
@@ -176,7 +176,7 @@ return {
     user:types(']r')
     user:is_at('TWO') -- in b.txt
     user:types('<Space>vA')
-    user:sees('All changes are reviewed.')
+    user:sees('You decided on all changes.')
     w:file_is('b.txt', AFTER)
   end },
 
@@ -190,8 +190,8 @@ return {
       w:write(name, text)
     end
     local user = w:opens_neovim()
-    w:claude_edits({ ['crlf.txt'] = 'a\r\nB\r\nc\r\n', ['emptied.txt'] = '', ['filled.txt'] = 'a\nb\n', ['sub/new.txt'] = 'a\n' })
-    user:sees('Claude is done')
+    w:agent_edits({ ['crlf.txt'] = 'a\r\nB\r\nc\r\n', ['emptied.txt'] = '', ['filled.txt'] = 'a\nb\n', ['sub/new.txt'] = 'a\n' })
+    user:sees('The agent is done')
     user:types('<Space>vv')
     user:sees('filled.txt', 'new.txt', 'new file')
     for left = 4, 1, -1 do
@@ -215,8 +215,8 @@ return {
     user:types('Why capitals?<CR>Explain.<C-s>')
     user:sees('TWO', '┃ Why capitals?', '┃ Explain.', 'three')
     user:types('<Space>vs')
-    user:sees('Claude works on your feedback.')
-    w:claude_reads(hook:wait().stdout, 'Why capitals?\nExplain.')
+    user:sees('The agent works on your feedback.')
+    w:agent_reads(hook:wait().stdout, 'Why capitals?\nExplain.')
     user:does_not_see('Why capitals?')
   end },
 
@@ -226,10 +226,10 @@ return {
     user:sees('Comment on a.txt:3-4')
     user:types('Both.<Esc><CR>')
     user:sees('four', '┃ Both.', 'five')
-    w:claude_reads(w:claude_starts(), 'comment lines="3-4"', 'Both.')
+    w:agent_reads(w:agent_starts(), 'comment lines="3-4"', 'Both.')
   end },
 
-  { 'a comment can be changed and deleted', function(w)
+  { 'the user can change and delete a comment', function(w)
     local user = reviewing(w)
     user:types('3G', '<Space>vc')
     user:sees('Comment on')
@@ -250,8 +250,8 @@ return {
     w:write('src/a.txt', BEFORE)
     w:write('b.txt', 'x\ny\nz\n')
     local user = w:opens_neovim()
-    w:claude_edits({ ['src/a.txt'] = AFTER, ['b.txt'] = 'x\nz\n' })
-    user:sees('Claude is done')
+    w:agent_edits({ ['src/a.txt'] = AFTER, ['b.txt'] = 'x\nz\n' })
+    user:sees('The agent is done')
     user:types('<Space>vv')
     user:sees('3 changes in 2 files', 'b.txt', '- y', 'a.txt', 'src', '~ TWO')
     user:types('G')
@@ -270,7 +270,7 @@ return {
   { 'the list opens at the change under the cursor', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = 'one\nTWO\nTHREE\nfour\nFIVE\nsix\nseven\n' })
+    w:agent_edits({ ['a.txt'] = 'one\nTWO\nTHREE\nfour\nFIVE\nsix\nseven\n' })
     user:sees('THREE')
     user:types('3G', '<Space>vv')
     user:is_at('~ TWO')
@@ -280,7 +280,7 @@ return {
     w:write('a.txt', BEFORE)
     w:write('b.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    w:claude_edits({ ['a.txt'] = AFTER, ['b.txt'] = AFTER })
+    w:agent_edits({ ['a.txt'] = AFTER, ['b.txt'] = AFTER })
     user:sees('TWO')
     user:types('7G', '<Space>vv')
     user:sees('3/4') -- the next change, in b.txt
@@ -294,7 +294,7 @@ return {
     local user = w:opens_neovim()
     user:types(':help<CR>', ':only<CR>')
     user:sees('NVIM - help')
-    w:claude_edits({ ['a.txt'] = AFTER })
+    w:agent_edits({ ['a.txt'] = AFTER })
     user:sees('To review')
     user:types('<Space>vv')
     user:is_at('~ TWO')
@@ -316,7 +316,7 @@ return {
     w:write('a.txt', BEFORE)
     w:write('b.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
-    local hook = w:claude_edits({ ['a.txt'] = AFTER, ['b.txt'] = AFTER })
+    local hook = w:agent_edits({ ['a.txt'] = AFTER, ['b.txt'] = AFTER })
     user:sees('TWO')
     user:types('<Space>vv')
     user:is_at('TWO')
@@ -338,24 +338,24 @@ return {
     w:file_is('b.txt', BEFORE)
     user:sees('1 change in 1 file')
     user:types('s')
-    user:sees('Claude is working.')
-    w:claude_reads(hook:wait().stdout, 'accepted', 'open', 'b.txt', 'reverted', 'reverted')
+    user:sees('The agent works.')
+    w:agent_reads(hook:wait().stdout, 'accepted', 'open', 'b.txt', 'reverted', 'reverted')
   end },
 
-  { 'the review is closed while Claude works', function(w)
+  { 'the review is closed while the agent works', function(w)
     local user = reviewing(w)
     user:types('2G')
-    w:claude_starts()
+    w:agent_starts()
     user:does_not_see('two')
     user:types('<Space>va')
-    user:sees('Claude is working.')
-    w:claude_stops()
+    user:sees('The review is closed while the agent works.')
+    w:agent_stops()
     user:sees('two', 'TWO')
     user:types('<Space>va')
     user:is_at('FIVE')
   end },
 
-  { 'a file with unsaved edits must be saved first', function(w)
+  { 'the user must first save a file with unsaved edits', function(w)
     local user = reviewing(w)
     user:types('Goextra<Esc>', '2G', '<Space>vr')
     user:sees('a.txt has unsaved edits.')
@@ -365,15 +365,15 @@ return {
     w:file_is('a.txt', (AFTER:gsub('TWO', 'two')) .. 'extra\n')
   end },
 
-  { 'Claude changes a file while the user types in it', function(w)
+  { 'the agent changes a file while the user types in it', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt' })
     user:types('Gomy t')
-    w:claude_edits({ ['a.txt'] = AFTER })
+    w:agent_edits({ ['a.txt'] = AFTER })
     user:types('ale') -- "l" would load the file if Vim asked now
     user:sees('seven', 'my tale')
     user:types('<Esc>')
-    user:sees('Claude is done')
+    user:sees('The agent is done')
     user:types('u') -- without unsaved edits, the file loads again
     user:sees('two', 'TWO', 'five', 'FIVE')
     user:does_not_see('my tale')
@@ -386,13 +386,13 @@ return {
     user:sees('To review: 2 changes in 1 file.')
     user:types('<Space>vv', '/a.txt<CR>', 'a')
     user:sees('Nothing to review.')
-    w:claude_starts()
-    user:sees('Claude is working.')
-    w:claude_stops()
-    user:sees('Claude is done. There are no changes to review.')
+    w:agent_starts()
+    user:sees('The agent works.')
+    w:agent_stops()
+    user:sees('The agent is done. There are no changes to review.')
   end },
 
-  { 'the review can be hidden', function(w)
+  { 'the user can hide the review', function(w)
     local user = reviewing(w)
     user:types('<Space>vt')
     user:does_not_see('two')
@@ -412,7 +412,7 @@ return {
     second:sees('TWO', 'five', 'FIVE')
   end },
 
-  { 'a missing program is explained', function(w)
+  { 'Neovim explains that the program is missing', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt', program = 'rv-is-not-here' })
     user:sees('one')
@@ -424,7 +424,7 @@ return {
   { 'only the user sets keys for the code', function(w)
     w:write('a.txt', BEFORE)
     local user = w:opens_neovim({ file = 'a.txt', keys = "vim.keymap.set('n', '<F2>', '<Plug>(rv-revert)')" })
-    w:claude_edits({ ['a.txt'] = AFTER })
+    w:agent_edits({ ['a.txt'] = AFTER })
     user:sees('To review: 2 changes in 1 file. :Rv panel shows them.')
     user:types(':Rv next<CR>')
     user:is_at('TWO')
@@ -459,14 +459,14 @@ return {
     local user = reviewing(w)
     user:types(':set laststatus=2 statusline=%{v:lua.require\'rv\'.status()}<CR>')
     user:sees('2 changes to review')
-    w:claude_starts()
-    user:sees('Claude works')
+    w:agent_starts()
+    user:sees('The agent works')
   end },
 
-  { 'files that cannot be reviewed are named', function(w)
+  { 'the list names the files that rv cannot review', function(w)
     w:write('latin1.txt', 'caf\233\n')
     local user = w:opens_neovim()
-    w:claude_edits({ ['latin1.txt'] = 'th\233\n' })
+    w:agent_edits({ ['latin1.txt'] = 'th\233\n' })
     user:types('<Space>vv')
     user:sees('Not in the review:', 'latin1.txt')
   end },
@@ -475,6 +475,6 @@ return {
     w:write('.claude/settings.json', '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"rv","args":["hook"]}]}]}}')
     local user = w:opens_neovim()
     user:types(':checkhealth rv<CR>')
-    user:sees('The server is running', 'hooks are missing', 'PreToolUse', 'asyncRewake')
+    user:sees('The server runs', 'hooks are missing', 'PreToolUse', 'asyncRewake')
   end },
 }

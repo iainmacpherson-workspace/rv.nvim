@@ -3,6 +3,7 @@ local server = require('rv.server')
 
 local M = {}
 
+--- Checks the server and the settings of the agent for |:checkhealth|.
 function M.check()
   local health = vim.health
   health.start('rv: server')
@@ -13,12 +14,12 @@ function M.check()
   end
   health.ok(('The program is %s.'):format(vim.fn.exepath(program)))
   if server.running() then
-    health.ok(('The server is running for %s.'):format(server.root))
+    health.ok(('The server runs for %s.'):format(server.root))
   else
-    health.warn('The server is not running. ' .. server.problem, 'Start it with ":Rv start" in the folder of your project.')
+    health.warn('The server does not run. ' .. server.problem, 'Start it with ":Rv start" in the folder of your project.')
   end
 
-  health.start('rv: settings of Claude Code')
+  health.start('rv: settings of the agent')
   local result = vim.system({ program, 'check' }, { cwd = server.root or server.find_root(), text = true }):wait()
   if result.stdout == '' and result.code ~= 0 then
     health.error('"rv check" does not work.', result.stderr)

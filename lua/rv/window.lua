@@ -1,12 +1,12 @@
--- Moves to a place in the review.
 local render = require('rv.render')
 local review = require('rv.review')
 local util = require('rv.util')
 
 local M = {}
 
---- A window for code: the current one, the last one, or any other.
+--- Returns a window for code: the current one, the last one, or any other.
 local function code_window()
+  --- Reports whether a window can show code.
   local function usable(win)
     return vim.api.nvim_win_get_config(win).relative == ''
       and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ''
@@ -32,16 +32,17 @@ local function reveal(above, below)
   vim.cmd('normal! zz')
   row = vim.fn.winline()
   if row - 1 < above or row + below > height then
-    -- Too large for the middle: begin a few lines above the old lines.
+    -- Too large for the middle: start a few lines above the old lines.
     local context = math.max(0, math.min(3, height - above - below - 1))
     vim.cmd('normal! zt')
     vim.cmd(('exe "normal! %d\\<C-y>"'):format(math.max(math.min(above + context, height - 2), 1)))
   end
 end
 
---- Shows a line of a file in a window, and returns that window. The window does
---- not become the current window.
----@param place { path: string, start: integer, stop: integer, old?: string[] }
+--- Shows a place in a window for code, and returns that window. The current
+--- window stays the same.
+---@param place rv.Place|rv.Change
+---@return integer win
 function M.show(place)
   local win = code_window()
   if not win then
@@ -75,13 +76,18 @@ function M.show(place)
 end
 
 --- Goes to a place, in the current window if possible.
+---@param place rv.Place|rv.Change
 function M.go(place)
   vim.api.nvim_set_current_win(M.show(place))
   render.hint()
 end
 
---- The first change after a line. If there is none, it is the first change of the
---- review, and the second result is true.
+--- Returns the first change after a line. If there is none, it returns the
+--- first change of the review and true.
+---@param path string
+---@param line integer counted from 0
+---@return rv.Change
+---@return boolean wrapped
 function M.next_change(path, line)
   local all = review.changes()
   for _, c in ipairs(all) do
@@ -92,7 +98,12 @@ function M.next_change(path, line)
   return all[1], true
 end
 
---- The last change before a place.
+--- Returns the last change before a line. If there is none, it returns the last
+--- change of the review and true.
+---@param path string
+---@param line integer counted from 0
+---@return rv.Change
+---@return boolean wrapped
 function M.prev_change(path, line)
   local all = review.changes()
   for i = #all, 1, -1 do

@@ -1,15 +1,14 @@
--- The players of a test: a user at Neovim, and Claude Code.
 local M = {}
 
---- Waits until fn returns true. Tests never wait for a fixed time.
----@param problem fun(): string
+--- Waits until fn returns true. After some time, it fails with the problem.
 local function eventually(problem, fn)
   if not vim.wait(2000, fn, 10) then
     error(problem(), 3)
   end
 end
 
---- The first of the texts that is not in all, or not after the one before it.
+--- Returns the first of the texts that is not in all, or not after the one
+--- before it.
 local function missing(all, texts)
   local pos = 1
   for _, text in ipairs(texts) do
@@ -26,6 +25,9 @@ end
 local World = {}
 World.__index = World
 
+--- Returns a world with an empty project.
+---@param rv string the program
+---@param plugin string its folder
 function M.new(rv, plugin)
   local dir = vim.fn.tempname()
   vim.fn.mkdir(dir .. '/project/.git', 'p')
@@ -33,6 +35,7 @@ function M.new(rv, plugin)
   return setmetatable({ rv = rv, plugin = plugin, dir = dir, root = dir .. '/project', users = {}, jobs = {} }, World)
 end
 
+--- Returns the environment for the programs of this world.
 function World:env()
   return {
     XDG_STATE_HOME = self.dir .. '/state',
@@ -44,6 +47,7 @@ function World:env()
   }
 end
 
+--- Writes a file of the project.
 function World:write(name, text)
   local path = self.root .. '/' .. name
   vim.fn.mkdir(vim.fs.dirname(path), 'p')
@@ -52,7 +56,8 @@ function World:write(name, text)
   f:close()
 end
 
---- Waits until a file has a text. nil: until it does not exist.
+--- Waits until a file has a text. If the text is nil, it waits until the file
+--- does not exist.
 function World:file_is(name, want)
   local got
   eventually(function()
@@ -67,6 +72,7 @@ function World:file_is(name, want)
   end)
 end
 
+--- Returns the screens of all users, for the message of a failed test.
 function World:last_screens()
   local all = {}
   for _, user in ipairs(self.users) do
@@ -76,6 +82,7 @@ function World:last_screens()
   return table.concat(all, '\n' .. ('='):rep(80) .. '\n')
 end
 
+--- Ends all programs and deletes the project.
 function World:clean()
   for _, user in ipairs(self.users) do
     vim.fn.jobstop(user.channel)
@@ -86,9 +93,9 @@ function World:clean()
   vim.fn.delete(self.dir, 'rf')
 end
 
------------------------------------------------------------------- Claude Code
+------------------------------------------------------------------ the agent
 
---- Starts "rv hook" for an event, as Claude Code does.
+--- Starts "rv hook" for an event, as the agent does.
 function World:hook(event, extra)
   local input = vim.tbl_extend('force', { hook_event_name = event, session_id = 'session' }, extra or {})
   local job = vim.system({ self.rv, 'hook' }, { stdin = vim.json.encode(input), text = true, env = self:env() })
@@ -96,29 +103,30 @@ function World:hook(event, extra)
   return job
 end
 
---- One turn of Claude: a prompt, edits, and the end of the turn. Returns the hook
---- that waits for a submit.
-function World:claude_edits(files)
-  self:claude_starts()
+--- Plays one turn of the agent: a prompt, edits, and the end of the turn.
+--- Returns the hook that waits for a submit.
+function World:agent_edits(files)
+  self:agent_starts()
   for name, text in pairs(files) do
     self:hook('PreToolUse', { tool_input = { file_path = self.root .. '/' .. name } }):wait()
     self:write(name, text)
   end
-  return self:claude_stops()
+  return self:agent_stops()
 end
 
---- Returns the text that Claude gets with the prompt.
-function World:claude_starts()
+--- Sends a prompt. Returns the text that the agent gets with it.
+function World:agent_starts()
   return self:hook('UserPromptSubmit'):wait().stdout
 end
 
-function World:claude_stops()
+--- Ends the turn of the agent. Returns the hook that waits for a submit.
+function World:agent_stops()
   return self:hook('Stop')
 end
 
---- Checks that the feedback file, which a text for Claude names, has these texts,
---- in this order.
-function World:claude_reads(text, ...)
+--- Checks that the feedback file, which a text for the agent names, has these
+--- texts, in this order.
+function World:agent_reads(text, ...)
   local path = assert(text:match('The feedback is in `(.-)`'), 'no feedback in: ' .. text)
   local feedback = table.concat(vim.fn.readfile(path), '\n')
   local problem = missing(feedback, { ... })
@@ -130,7 +138,6 @@ end
 local User = {}
 User.__index = User
 
--- The keys that the user has in their config.
 local KEYS = [[
   vim.keymap.set('n', '<leader>vv', '<Plug>(rv-panel)')
   vim.keymap.set('n', ']r', '<Plug>(rv-next)')
@@ -144,6 +151,7 @@ local KEYS = [[
   vim.keymap.set('n', '<leader>vt', '<Plug>(rv-toggle)')
 ]]
 
+--- Starts Neovim with a config, and returns its user.
 ---@param opts? { file?: string, program?: string, keys?: string }
 function World:opens_neovim(opts)
   opts = opts or {}
@@ -169,6 +177,7 @@ function World:opens_neovim(opts)
   return user
 end
 
+--- Runs Lua code in Neovim and returns its result.
 function User:lua(code, ...)
   assert(not vim.rpcrequest(self.channel, 'nvim_get_mode').blocking, 'Neovim waits for a key') -- a request would wait forever
   return vim.rpcrequest(self.channel, 'nvim_exec_lua', code, { ... })
@@ -179,7 +188,7 @@ function User:types(...)
   vim.rpcrequest(self.channel, 'nvim_input', table.concat({ ... }))
 end
 
---- The screen as text.
+--- Returns the screen as text.
 function User:screen()
   return self:lua([[
     vim.cmd('redraw')
@@ -206,6 +215,7 @@ function User:sees(...)
   end)
 end
 
+--- Waits until a text is not on the screen.
 function User:does_not_see(text)
   eventually(function()
     return ('the user still sees %q'):format(text)
@@ -214,8 +224,8 @@ function User:does_not_see(text)
   end)
 end
 
---- How the first character of a text on the screen looks: a number that is the
---- same for the same colors.
+--- Returns how the first character of a text on the screen looks: a number that
+--- is the same for the same colors.
 function User:look(text)
   for row, line in ipairs(vim.split(self:screen(), '\n')) do
     local byte = line:find(text, 1, true)
@@ -237,6 +247,7 @@ function User:is_at(text)
   end)
 end
 
+--- Quits Neovim and waits until it ends.
 function User:quits()
   vim.rpcnotify(self.channel, 'nvim_input', '<Esc>:qa!<CR>') -- there is no answer to wait for
   vim.fn.jobwait({ self.channel }, 5000)
