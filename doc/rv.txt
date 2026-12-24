@@ -1,0 +1,138 @@
+*rv.txt*  Shows an rv review in Neovim
+
+==============================================================================
+CONTENTS                                                        *rv* *rv.nvim*
+
+    Setup ...................................... |rv-setup|
+    The review in the code ..................... |rv-review|
+    Keys and commands .......................... |rv-keys| |:Rv|
+    The list of changes ........................ |rv-panel|
+    The window of a comment .................... |rv-comment|
+    Options .................................... |rv-options|
+    Status line ................................ |rv-status|
+    Colors ..................................... |rv-highlights|
+
+==============================================================================
+SETUP                                                               *rv-setup*
+
+1. Install the program `rv` and its settings for Claude Code. The README of rv
+   tells you how. It also explains the review itself.
+2. Map your keys: |rv-keys|.
+3. Run `:checkhealth rv`. It tells you if something is missing.
+
+It is not necessary to call `setup()`.
+
+The server starts when you open Neovim in a project. A project is the folder
+with ".git" at or above the current folder, or else the current folder.
+
+Only one Neovim at a time has the review of a project. If you close it, another
+one in the same project takes over when it gets the focus.
+
+==============================================================================
+THE REVIEW IN THE CODE                                             *rv-review*
+
+Claude's text is green. The text that it replaced is above it, in red. You can
+edit the file as normal.
+
+If a whole line is new or removed, it has a band of color. If only a part of a
+line changed, the band is faint, and that part has a strong color.
+
+Deleted lines belong to the line below them.
+
+After an accept, the cursor goes to the next change, also in another file.
+
+A revert asks for a reason, and then saves the file. <Esc> cancels the revert.
+
+The cursor stays at a reverted change. To undo the revert, press |u| and save the
+file. If the revert deleted the file, an undo does not bring it back.
+
+If Claude changes a file with your unsaved edits, your text stays. When you save,
+Vim warns you. To load Claude's version, use `:e!`.
+
+==============================================================================
+KEYS AND COMMANDS                                              *rv-keys* *:Rv*
+
+The plugin sets no keys in your files. Map your keys to its |<Plug>| mappings, for
+example:
+>lua
+    local function map(modes, key, action, desc)
+      vim.keymap.set(modes, key, '<Plug>(rv-' .. action .. ')', { desc = desc })
+    end
+    map('n', '<leader>vv', 'panel', 'List of changes')
+    map('n', ']r', 'next', 'Next change')
+    map('n', '[r', 'prev', 'Previous change')
+    map('n', '<leader>va', 'accept', 'Accept the change')
+    map('n', '<leader>vA', 'accept_file', 'Accept all changes in the file')
+    map('n', '<leader>vr', 'revert', 'Revert the change')
+    map('n', '<leader>vR', 'revert_file', 'Revert all changes in the file')
+    map({ 'n', 'x' }, '<leader>vc', 'comment', 'Comment on the lines')
+    map('n', '<leader>vs', 'submit', 'Submit to Claude')
+    map('n', '<leader>vt', 'toggle', 'Show or hide the review')
+<
+Each mapping has a command. `:Rv accept` does the same as `<Plug>(rv-accept)`.
+`:Rv` alone opens the list. The example has no keys for these commands:
+
+    :Rv start       start the server for the current folder
+    :Rv stop        stop the server
+
+==============================================================================
+THE LIST OF CHANGES                                                 *rv-panel*
+
+The code window follows the cursor in the list. The list shows its keys, and your
+own keys work here too. If the cursor is on a file, accept and revert are for all
+its changes.
+
+                                                               *rv-panel-keys*
+`ftplugin/rvpanel.lua` in the plugin sets the keys. To change them, use the file
+`after/ftplugin/rvpanel.lua` in your config, for example:
+>lua
+    vim.keymap.del('n', 'a', { buffer = true })
+    vim.keymap.set('n', 'y', '<Plug>(rv-accept)', { buffer = true })
+<
+==============================================================================
+THE WINDOW OF A COMMENT                                           *rv-comment*
+
+To save, use |:w|. If the line has a comment, the window contains its text. If you
+save an empty text, the plugin deletes the comment.
+
+                                                             *rv-comment-keys*
+`ftplugin/rvcomment.lua` in the plugin sets the keys. To change them, use the
+file `after/ftplugin/rvcomment.lua` in your config.
+
+==============================================================================
+OPTIONS                                                           *rv-options*
+
+These are the defaults:
+>lua
+    require('rv').setup({
+      cmd = { 'rv', 'serve' },  -- the command that starts the server
+      autostart = true,         -- start when Neovim opens in a project
+      auto_advance = true,      -- go to the next change after accept
+      hints = true,             -- show the keys at the change under the cursor
+      panel = {
+        position = 'right',     -- or 'left'
+        width = 44,
+      },
+    })
+<
+==============================================================================
+STATUS LINE                                                        *rv-status*
+
+`require('rv').status()` returns a short text, for example "4 changes to review".
+If there is nothing to say, the text is empty. For lualine:
+>lua
+    sections = { lualine_x = { function() return require('rv').status() end } }
+<
+==============================================================================
+COLORS                                                         *rv-highlights*
+
+The colors come from your colorscheme. You can define these groups yourself:
+
+    RvAdd  RvDelete             lines that are new or removed as a whole
+    RvAddLine  RvDeleteLine     lines in which only a part changed
+    RvAddText  RvDeleteText     that part
+    RvSignAdd  RvSignChange  RvSignDelete
+    RvCodeComment               comments of the code in new and old lines
+    RvComment  RvHint  RvHintKey
+
+ vim:tw=78:ts=8:ft=help:norl:

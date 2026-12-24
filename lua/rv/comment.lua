@@ -1,0 +1,128 @@
+-- The window to write a comment.
+local review = require('rv.review')
+local server = require('rv.server')
+local util = require('rv.util')
+
+local M = {}
+
+local ns = vim.api.nvim_create_namespace('rv.comment')
+
+local function place_name(place)
+  local lines = tostring(place.start + 1)
+  if place.stop - place.start > 1 then
+    lines = lines .. '-' .. place.stop
+  end
+  return vim.fs.basename(place.path) .. ':' .. lines
+end
+
+local function send(place, text)
+  server.request('rv/comment', {
+    uri = vim.uri_from_fname(place.path),
+    range = {
+      start = { line = place.start, character = 0 },
+      ['end'] = { line = place.stop, character = 0 },
+    },
+    text = text,
+  })
+end
+
+function M.delete(comment)
+  send(comment, '')
+end
+
+--- Opens the window below the lines from start to stop (counted from 0).
+---@param win integer the window that shows the file
+function M.open(win, place)
+  local existing
+  for _, c in ipairs(review.files[place.path] and review.files[place.path].comments or {}) do
+    if c.start == place.start and c.stop == place.stop then
+      existing = c.text
+    end
+  end
+  local name = place_name(place)
+  local code = vim.api.nvim_win_get_buf(win)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(buf, 'rv://comment/' .. name)
+  vim.bo[buf].buftype = 'acwrite'
+  vim.bo[buf].bufhidden = 'wipe'
+  local text = existing or ''
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, '\n', { plain = true }))
+  vim.bo[buf].modified = false
+
+  local last = math.max(place.stop, place.start + 1) - 1
+  vim.api.nvim_buf_set_extmark(code, ns, place.start, 0, {
+    end_row = last + 1,
+    hl_group = 'Visual',
+    hl_eol = true,
+    strict = false,
+    priority = 150,
+  })
+
+  local width = math.min(80, math.max(40, vim.api.nvim_win_get_width(win) - 10))
+  local function height()
+    return math.max(3, math.min(12, vim.api.nvim_buf_line_count(buf)))
+  end
+  -- Leave room below the lines.
+  vim.api.nvim_win_call(win, function()
+    vim.api.nvim_win_set_cursor(win, { math.min(last + 1, vim.api.nvim_buf_line_count(code)), 0 })
+    if vim.api.nvim_win_get_height(win) - vim.fn.winline() < height() + 2 then
+      vim.cmd('normal! zz')
+    end
+  end)
+  local float = vim.api.nvim_open_win(buf, true, {
+    relative = 'win',
+    win = win,
+    bufpos = { last, 0 },
+    row = 1,
+    col = 2,
+    width = width,
+    height = height(),
+    style = 'minimal',
+    border = 'rounded',
+    title = (' %s %s '):format(existing and 'Change comment on' or 'Comment on', name),
+  })
+  vim.wo[float].wrap = true
+  vim.wo[float].linebreak = true
+  vim.wo[float].winhighlight = 'NormalFloat:Normal,FloatBorder:RvComment,FloatTitle:RvComment,FloatFooter:RvHint'
+
+  local function save()
+    text = vim.trim(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
+    vim.bo[buf].modified = false
+    if text ~= (existing or '') then
+      send(place, text)
+    end
+  end
+  local group = vim.api.nvim_create_augroup('rv.comment', { clear = true })
+  vim.api.nvim_create_autocmd('BufWriteCmd', { group = group, buffer = buf, callback = save })
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
+    group = group,
+    buffer = buf,
+    callback = function()
+      vim.api.nvim_win_set_height(float, height())
+    end,
+  })
+  vim.api.nvim_create_autocmd('BufWipeout', {
+    group = group,
+    buffer = buf,
+    callback = function()
+      vim.api.nvim_buf_clear_namespace(code, ns, 0, -1)
+    end,
+  })
+  -- Last, so that the user can change all of the above. This sets the keys.
+  vim.bo[buf].filetype = 'markdown.rvcomment'
+  vim.api.nvim_win_set_config(float, {
+    footer = (' %s saves · %s cancels%s '):format(
+      util.key('save', buf, 'i') or ':wq',
+      util.key('cancel', buf) or ':q!',
+      existing and ' · empty deletes' or ''
+    ),
+    footer_pos = 'right',
+  })
+  if text == '' then
+    vim.cmd('startinsert')
+  else
+    vim.cmd('normal! G$')
+  end
+end
+
+return M
