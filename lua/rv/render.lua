@@ -25,6 +25,25 @@ local function sign(buf, line, text, group, priority)
   mark(buf, line, { sign_text = text, sign_hl_group = group, priority = priority or 20 })
 end
 
+--- The width of the signs and the numbers next to each buffer with a review.
+local margins = {}
+
+--- Draws the reviews again whose margin has a new width. Neovim only knows the
+--- width after it draws the screen.
+local function check_margins()
+  for buf, width in pairs(margins) do
+    local win = vim.fn.win_findbuf(buf)[1]
+    local now = win and vim.fn.getwininfo(win)[1].textoff or width
+    if now ~= width then
+      margins[buf] = now
+      vim.schedule(function()
+        M.draw(buf)
+      end)
+    end
+  end
+end
+vim.api.nvim_set_decoration_provider(ns, { on_end = check_margins })
+
 --- Shows a change: the old lines, the new lines and the signs.
 local function draw_change(buf, change, old_captures, new_captures, line_count)
   local added = change.stop - change.start
@@ -57,14 +76,25 @@ local function draw_change(buf, change, old_captures, new_captures, line_count)
   local at_end = change.start >= line_count
   local anchor = at_end and line_count - 1 or change.start
   if #old > 0 then
-    mark(buf, anchor, { virt_lines = old, virt_lines_above = not at_end, virt_lines_overflow = 'scroll' })
+    -- Virtual lines have no signs, so they start at the left edge of the window
+    -- and contain the space for the signs and the numbers.
+    local width = margins[buf]
+    for _, chunks in ipairs(old) do
+      table.insert(chunks, 1, { ('-' .. (' '):rep(width)):sub(1, width), { 'SignColumn', 'RvSignDelete' } })
+    end
+    mark(buf, anchor, {
+      virt_lines = old,
+      virt_lines_above = not at_end,
+      virt_lines_leftcol = true,
+      virt_lines_overflow = 'scroll',
+    })
   end
   if added == 0 then
     sign(buf, anchor, at_end and '▁' or '▔', 'RvSignDelete')
   end
   local group = #change.old == 0 and 'RvSignAdd' or 'RvSignChange'
   for line = change.start, math.min(change.stop, line_count) - 1 do
-    sign(buf, line, '▎', group)
+    sign(buf, line, '+', group)
   end
 end
 
@@ -120,6 +150,7 @@ function M.draw(buf)
   if not shown then
     return
   end
+  margins[buf] = margins[buf] or 0
   local line_count = vim.api.nvim_buf_line_count(buf)
   local old, new = oldtext.captures(buf, file.changes)
   for _, change in ipairs(file.changes) do
