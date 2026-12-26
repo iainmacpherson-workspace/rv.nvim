@@ -47,8 +47,8 @@ function M.define()
     -- strong.
     RvAddLine = { bg = blend(add_band, back, dark and 0.12 or 0.06) },
     RvDeleteLine = { bg = blend(delete_band, back, dark and 0.14 or 0.07) },
-    RvAddText = { bg = blend(add, back, 0.36), fg = strong, ctermbg = 28, bold = true },
-    RvDeleteText = { bg = blend(delete, back, 0.38), fg = strong, ctermbg = 88, bold = true },
+    RvAddText = { bg = blend(add_band, back, dark and 0.60 or 0.36), fg = strong, ctermbg = 28, bold = true },
+    RvDeleteText = { bg = blend(delete_band, back, dark and 0.60 or 0.38), fg = strong, ctermbg = 88, bold = true },
     RvCodeComment = { fg = blend(front, color('Comment', 'fg') or front, 0.5) },
     RvSignAdd = { fg = add, ctermfg = 2 },
     RvSignChange = { fg = change, ctermfg = 4 },

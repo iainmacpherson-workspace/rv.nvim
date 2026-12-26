@@ -131,7 +131,8 @@ If there is nothing to say, the text is empty. For lualine:
 ==============================================================================
 COLORS                                                         *rv-highlights*
 
-The colors come from your colorscheme. You can define these groups yourself:
+New lines have the sign `+` and old lines have `-`. The colors come from your
+colorscheme. You can define these groups yourself:
 
     RvAdd  RvDelete             lines that are new or removed as a whole
     RvAddLine  RvDeleteLine     lines in which only a part changed

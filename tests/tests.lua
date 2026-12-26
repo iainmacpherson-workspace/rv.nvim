@@ -32,6 +32,13 @@ return {
     assert(user:look('1024') ~= user:look('read(client, 1024)'))
   end },
 
+  { 'signs mark old and new lines', function(w)
+    local user = reviewing(w)
+    user:sees('- two', '+ TWO')
+    user:lua('vim.cmd.set("number")')
+    user:sees('-     two', '+   2 TWO')
+  end },
+
   { 'old text has the colors of its language', function(w)
     w:write('a.lua', 'local one = 1\n')
     local user = w:opens_neovim({ file = 'a.lua' })
